@@ -6,12 +6,15 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "history": "tsx --env-file=../../.env.local src/cli/fetch.ts",
-    "classify": "tsx src/cli/classify-report.ts"
+    "classify": "tsx src/cli/classify-report.ts",
+    "price": "tsx --env-file=../../.env.local src/cli/price-report.ts"
   },
   "dependencies": {
     "@writeoff/chain": "workspace:*",
     "@writeoff/engine": "workspace:*",
-    "@writeoff/shared": "workspace:*"
+    "@writeoff/shared": "workspace:*",
+    "@writeoff/db": "workspace:*",
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "tsx": "^4.23.15"

@@ -8,3 +8,4 @@ export * from "./raw-tx";
 export * from "./deltas";
 export * from "./classify";
 export * from "./registry/defaults";
+export * from "./price";

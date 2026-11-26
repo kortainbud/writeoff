@@ -240,12 +240,18 @@ importers:
       '@writeoff/chain':
         specifier: workspace:*
         version: link:../../packages/chain
+      '@writeoff/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@writeoff/engine':
         specifier: workspace:*
         version: link:../../packages/engine
       '@writeoff/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(postgres@4.1.1)
     devDependencies:
       tsx:
         specifier: ^4.23.15

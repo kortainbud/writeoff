@@ -146,3 +146,15 @@ describe("raw page encoding", () => {
     expect(JSON.parse(gunzipSync(a.body).toString())).toEqual(page.transactions);
   });
 });
+
+import { parseBoeCsv } from "./prices";
+
+describe("Bank of England CSV", () => {
+  it("parses XUDLUSS rows into ISO dates and decimal strings", () => {
+    const csv = "DATE,XUDLUSS\n02 Nov 2026,1.3416\n03 Nov 2026,1.3415\n\n10 Nov 2026,n/a\n";
+    expect(parseBoeCsv(csv)).toEqual([
+      { date: "2026-11-02", usdPerGbp: "1.3416" },
+      { date: "2026-11-03", usdPerGbp: "1.3415" },
+    ]);
+  });
+});
