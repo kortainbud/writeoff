@@ -7,7 +7,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "history": "tsx --env-file=../../.env.local src/cli/fetch.ts",
     "classify": "tsx src/cli/classify-report.ts",
-    "price": "tsx --env-file=../../.env.local src/cli/price-report.ts"
+    "price": "tsx --env-file=../../.env.local src/cli/price-report.ts",
+    "ingest": "tsx --env-file=../../.env.local src/cli/import.ts"
   },
   "dependencies": {
     "@writeoff/chain": "workspace:*",
