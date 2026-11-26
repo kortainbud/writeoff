@@ -1,4 +1,4 @@
-import type { Dec} from "@writeoff/shared";
+import type { Dec } from "@writeoff/shared";
 import { dayKey, fromBaseUnits, UK_TIMEZONE } from "@writeoff/shared";
 import { SOL, type ClassifiedEvent } from "./classify";
 
