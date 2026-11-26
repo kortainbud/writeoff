@@ -68,6 +68,7 @@ export const eventKind = pgEnum("event_kind", [
   "rent_refund",
   "unsupported_defi",
   "deemed_disposal",
+  "no_change",
   "unknown",
 ]);
 export const priceSource = pgEnum("price_source", ["trade_sol", "trade_usdc", "coingecko", "inferred", "user", "none"]);

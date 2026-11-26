@@ -6,3 +6,5 @@ export const ENGINE_VERSION = "0.1.0";
 
 export * from "./raw-tx";
 export * from "./deltas";
+export * from "./classify";
+export * from "./registry/defaults";

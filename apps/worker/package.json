@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "history": "tsx --env-file=../../.env.local src/cli/fetch.ts"
+    "history": "tsx --env-file=../../.env.local src/cli/fetch.ts",
+    "classify": "tsx src/cli/classify-report.ts"
   },
   "dependencies": {
     "@writeoff/chain": "workspace:*",
