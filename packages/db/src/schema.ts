@@ -264,9 +264,16 @@ export const importJobs = pgTable(
     error: text("error"),
     startedAt: ts("started_at"),
     finishedAt: ts("finished_at"),
+    /** Updated as the job makes progress; a running job silent for 10 min is reclaimed by a worker. */
+    heartbeatAt: ts("heartbeat_at"),
+    attempts: integer("attempts").notNull().default(0),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
-  (t) => [index("import_jobs_user_created").on(t.userId, t.createdAt), ownRows("import_jobs", "select")],
+  (t) => [
+    index("import_jobs_user_created").on(t.userId, t.createdAt),
+    index("import_jobs_status_heartbeat").on(t.status, t.heartbeatAt),
+    ownRows("import_jobs", "select"),
+  ],
 ).enableRLS();
 
 // events / event_legs: written by the worker, read by the owner. Hash partitioning by user_id

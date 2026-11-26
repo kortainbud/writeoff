@@ -19,6 +19,7 @@ Production migrations go through the approved release pipeline (BLUEPRINT §14).
 | 0000 | `0000_init.sql` | 26 Nov 2026 | Phase 1 tables: shared chain data (`chain_wallets`, `raw_pages`, `transactions`, `tokens`, `price_sol_usd_minute`, `fx_rates_daily`, `token_prices`, `venue_registry`, `tax_parameters`) and user data (`users`, `wallets`, `import_jobs`, `events`, `event_legs`). RLS on all 14 tables, 16 policies. Applied to dev project `llgipllaskdykbetaace` (London). |
 | 0001 | `0001_event_kind_no_change.sql` | 26 Nov 2026 | `event_kind` gains `no_change`. |
 | 0002 | `0002_calc_and_fixit.sql` | 26 Nov 2026 | `calc_runs`, `disposals` (matched lots inline as JSON), `pool_balances`, `year_summaries`, `fixit_items`, `user_overrides`. RLS + owner-read policy on all 6. |
+| 0003 | `0003_job_heartbeat.sql` | 26 Nov 2026 | `import_jobs.heartbeat_at`, `attempts`; index on (status, heartbeat_at). Workers reclaim running jobs silent for 10 min (max 3 attempts). |
 
 ## Access model
 

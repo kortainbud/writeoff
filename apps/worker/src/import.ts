@@ -64,9 +64,14 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
   const save = async (stage: Stage, extra: Partial<typeof importJobs.$inferInsert> = {}) => {
     await db
       .update(importJobs)
-      .set({ stage, progress: { wallets: progress, counters }, ...extra })
+      .set({ stage, progress: { wallets: progress, counters }, heartbeatAt: new Date(), ...extra })
       .where(eq(importJobs.id, jobId));
   };
+
+  // Heartbeat every minute whatever the stage, so a live job is never mistaken for a dead one.
+  const heartbeat = setInterval(() => {
+    db.update(importJobs).set({ heartbeatAt: new Date() }).where(eq(importJobs.id, jobId)).catch(() => undefined);
+  }, 60_000);
 
   try {
     await save("fetching", { status: "running", startedAt: new Date(), error: null });
@@ -201,7 +206,10 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     await db
       .update(importJobs)
       .set({ status: "failed", error: err instanceof Error ? err.message.slice(0, 500) : "unknown error", finishedAt: new Date() })
-      .where(and(eq(importJobs.id, jobId)));
+      .where(and(eq(importJobs.id, jobId)))
+      .catch(() => undefined); // if the database itself is unreachable, the stale-job reclaim retries it
     throw err;
+  } finally {
+    clearInterval(heartbeat);
   }
 }

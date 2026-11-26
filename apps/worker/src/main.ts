@@ -29,12 +29,25 @@ const deps = {
 const concurrency = Number(process.env.WORKER_CONCURRENCY ?? 2);
 const log = (m: string, extra: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg: m, ...extra }));
 
-/** Atomically claim the oldest queued job, or return null. */
+const MAX_ATTEMPTS = 3;
+
+/**
+ * Atomically claim the oldest queued job, or a running job whose worker went silent (no heartbeat
+ * for 10 minutes: crash, deploy, network loss). Imports resume from the last stored page.
+ * Jobs that have already been attempted MAX_ATTEMPTS times are failed instead of retried forever.
+ */
 async function claim(): Promise<string | null> {
+  await db.execute(sql`
+    update import_jobs set status = 'failed', error = 'gave up after repeated interruptions', finished_at = now()
+    where status = 'running' and attempts >= ${MAX_ATTEMPTS}
+      and coalesce(heartbeat_at, started_at, created_at) < now() - interval '10 minutes'`);
   const rows = await db.execute<{ id: string }>(sql`
-    update import_jobs set status = 'running', started_at = now()
+    update import_jobs set status = 'running', started_at = coalesce(started_at, now()), heartbeat_at = now(), attempts = attempts + 1
     where id = (
-      select id from import_jobs where status = 'queued'
+      select id from import_jobs
+      where status = 'queued'
+         or (status = 'running' and attempts < ${MAX_ATTEMPTS}
+             and coalesce(heartbeat_at, started_at, created_at) < now() - interval '10 minutes')
       order by created_at
       for update skip locked
       limit 1

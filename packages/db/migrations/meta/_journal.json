@@ -22,6 +22,13 @@
       "when": 1795673404363,
       "tag": "0002_calc_and_fixit",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795674507109,
+      "tag": "0003_job_heartbeat",
+      "breakpoints": true
     }
   ]
 }
