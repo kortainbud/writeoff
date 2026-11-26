@@ -147,8 +147,8 @@ These came out of reading the brief against how the engine has to work. Each map
 
 | ID | Assumption | How to validate | By |
 |---|---|---|---|
-| A-01 | Balance-change classification reaches ≥99% of swaps with no user input on real heavy-trader wallets. | Run the engine CLI on 3 real wallets and 10+ public heavy wallets; measure the auto-classification rate. | 12 Dec |
-| A-02 | Helius returns full history for wallets with 100k+ transactions within the time budget. | Load test with public high-volume wallets. | 8 Dec |
+| A-01 | Balance-change classification reaches ≥99% of swaps with no user input on real heavy-trader wallets. | Run the engine CLI on 3 real wallets and 10+ public heavy wallets; measure the auto-classification rate. **26 Nov, first heavy wallet (54,003 tx, Jul–Nov 2026, SOL-quoted, 96% version 1):** before any classifier rules, 94.4% of non-failed transactions already have a clean single-token buy or sell shape (32,660 buys, 15,239 sells); 6% failed (fee only); the remaining ~5.6% (dust sells where fees exceed proceeds, transfers, stablecoin legs) need rules. 3,393 token accounts opened vs 342 closed. | 12 Dec |
+| A-02 | Helius returns full history for wallets with 100k+ transactions within the time budget. | Load test with public high-volume wallets. **26 Nov:** 54,003 real trader transactions fetched sequentially in 77 s (699 tx/s, ~5,400 credits, 65 MB gzipped); engine delta pass over all of them in 3 s. Sequential fetch alone uses most of the 2-minute budget, so ING-002 should split history into slot ranges fetched in parallel. | 8 Dec |
 | A-03 | Minute-level SOL/USD from a public exchange source is acceptable to HMRC as a "reasonable and consistent" valuation. | Adviser. | Adviser session |
 | A-04 | Traders will pay £29–£99 when Recap is £219 unlimited and some free Solana tools exist. | Waitlist conversion, closed-test interviews, first-week revenue. | Launch +7d |
 | A-05 | Share cards drive referrals (traders post PnL). | Referral attribution rate. | Launch +14d |
