@@ -327,3 +327,153 @@ export const eventLegs = pgTable(
   },
   (t) => [index("event_legs_user_mint").on(t.userId, t.mint, t.eventId), ownRows("event_legs", "select")],
 ).enableRLS();
+
+// ── Calculations and the fix-it queue (migration 0002) ───────────────────────
+
+export const calcStatus = pgEnum("calc_status", ["running", "done", "failed"]);
+export const fixitStatus = pgEnum("fixit_status", ["open", "answered", "defaulted"]);
+
+/** One full calculation for a user and jurisdiction. Reports pin a run; only one is current. */
+export const calcRuns = pgTable(
+  "calc_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    jurisdiction: jurisdiction("jurisdiction").notNull(),
+    engineVersion: text("engine_version").notNull(),
+    classifierVersion: text("classifier_version").notNull(),
+    options: jsonb("options").notNull(),
+    status: calcStatus("status").notNull().default("running"),
+    isCurrent: boolean("is_current").notNull().default(false),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("calc_runs_one_current").on(t.userId, t.jurisdiction).where(sql`${t.isCurrent}`),
+    ownRows("calc_runs", "select"),
+  ],
+).enableRLS();
+
+/**
+ * One row per disposal. Matched lots are stored inline as JSON (rule, qty, cost, acquisition day)
+ * rather than in a separate matches table: a heavy trader has ~100k disposals, and the drill-down
+ * always reads one disposal's matches together. (Deviation from BLUEPRINT §7.3, documented.)
+ */
+export const disposals = pgTable(
+  "disposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    calcRunId: uuid("calc_run_id")
+      .notNull()
+      .references(() => calcRuns.id, { onDelete: "cascade" }),
+    signature: text("signature").notNull(),
+    asset: text("asset").notNull(),
+    assetRole: text("asset_role").notNull(), // token | quote
+    day: date("day", { mode: "string" }).notNull(),
+    taxYear: text("tax_year").notNull(),
+    quantityRaw: rawAmount("quantity_raw").notNull(),
+    proceedsGbp: fiat("proceeds_gbp").notNull(),
+    costGbp: fiat("cost_gbp").notNull(),
+    gainGbp: fiat("gain_gbp").notNull(),
+    shortfallRaw: rawAmount("shortfall_raw").notNull().default(sql`0`),
+    matches: jsonb("matches").notNull(),
+  },
+  (t) => [
+    index("disposals_run_year").on(t.calcRunId, t.taxYear),
+    index("disposals_run_asset").on(t.calcRunId, t.asset),
+    index("disposals_run_signature").on(t.calcRunId, t.signature),
+    ownRows("disposals", "select"),
+  ],
+).enableRLS();
+
+/** Holdings left in each pool after the run (holdings view, dead-token detection). */
+export const poolBalances = pgTable(
+  "pool_balances",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    calcRunId: uuid("calc_run_id")
+      .notNull()
+      .references(() => calcRuns.id, { onDelete: "cascade" }),
+    asset: text("asset").notNull(),
+    quantityRaw: rawAmount("quantity_raw").notNull(),
+    costGbp: fiat("cost_gbp").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.calcRunId, t.asset] }), ownRows("pool_balances", "select")],
+).enableRLS();
+
+export const yearSummaries = pgTable(
+  "year_summaries",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    calcRunId: uuid("calc_run_id")
+      .notNull()
+      .references(() => calcRuns.id, { onDelete: "cascade" }),
+    taxYear: text("tax_year").notNull(),
+    disposals: integer("disposals").notNull(),
+    disposalDays: integer("disposal_days").notNull(),
+    swaps: integer("swaps").notNull(),
+    proceedsGbp: fiat("proceeds_gbp").notNull(),
+    costsGbp: fiat("costs_gbp").notNull(),
+    gainsGbp: fiat("gains_gbp").notNull(),
+    lossesGbp: fiat("losses_gbp").notNull(),
+    netGbp: fiat("net_gbp").notNull(),
+    netTokensGbp: fiat("net_tokens_gbp").notNull(),
+    netQuoteGbp: fiat("net_quote_gbp").notNull(),
+    estimateLowGbp: fiat("estimate_low_gbp"),
+    estimateHighGbp: fiat("estimate_high_gbp"),
+    autoPricedPct: numeric("auto_priced_pct", { precision: 7, scale: 4 }),
+  },
+  (t) => [primaryKey({ columns: [t.calcRunId, t.taxYear] }), ownRows("year_summaries", "select")],
+).enableRLS();
+
+/**
+ * Questions for the user. `groupKey` groups similar items (e.g. every transfer to one address) so
+ * one answer resolves them all. Answers are written by the server, never directly by the client.
+ */
+export const fixitItems = pgTable(
+  "fixit_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    groupKey: text("group_key").notNull(),
+    status: fixitStatus("status").notNull().default("open"),
+    payload: jsonb("payload").notNull(),
+    answer: jsonb("answer"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    answeredAt: ts("answered_at"),
+  },
+  (t) => [
+    uniqueIndex("fixit_items_user_kind_group").on(t.userId, t.kind, t.groupKey),
+    index("fixit_items_user_status").on(t.userId, t.status),
+    ownRows("fixit_items", "select"),
+  ],
+).enableRLS();
+
+/** Append-only record of every decision a user made; the engine applies the latest per target. */
+export const userOverrides = pgTable(
+  "user_overrides",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(), // counterparty | event | token
+    targetId: text("target_id").notNull(),
+    field: text("field").notNull(),
+    value: jsonb("value").notNull(),
+    fixitItemId: uuid("fixit_item_id").references(() => fixitItems.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("user_overrides_user_target").on(t.userId, t.targetType, t.targetId), ownRows("user_overrides", "select")],
+).enableRLS();

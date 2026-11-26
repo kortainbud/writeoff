@@ -53,6 +53,8 @@ try {
     `done in ${((performance.now() - started) / 1000).toFixed(1)}s · status ${final?.status} · ${result.transactions} tx · ${result.trades} trades · ${result.priced} priced · ${result.unknown} unknown`,
   );
   console.log(`stage timings (ms): ${JSON.stringify(result.timingsMs)}`);
+  console.log(`UK: ${result.calc.disposals} disposals · ${result.calc.fixitOpen} fix-it questions open`);
+  for (const y of result.calc.years) console.log(`  ${y.taxYear}: net £${y.net}${y.estimateLow ? ` · estimate £${y.estimateLow}–£${y.estimateHigh}` : ""}`);
   console.log(`user: ${userId} · job: ${job!.id}`);
 } finally {
   await close();

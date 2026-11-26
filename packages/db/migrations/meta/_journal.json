@@ -15,6 +15,13 @@
       "when": 1795671422096,
       "tag": "0001_event_kind_no_change",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795673404363,
+      "tag": "0002_calc_and_fixit",
+      "breakpoints": true
     }
   ]
 }

@@ -15,10 +15,22 @@ import { matchUk, type Acquisition, type Disposal, type DisposalResult, type Rem
  * - assets sent out to unknown addresses leave the pool without a disposal and are flagged.
  */
 
+/** How the user (or a default) says a transfer to/from an address should be treated. */
+export type TransferTreatment =
+  | "own_account" // out: still theirs (e.g. their exchange) → leaves the pool, no disposal
+  | "burn" // out: destroyed → disposal for £0
+  | "payment" // out: paid/sold to someone → disposal at market value
+  | "market_value" // in: acquisition at market value (e.g. bought on an exchange)
+  | "zero_cost"; // in: airdrop/gift with no cost
+
 export interface UkOptions {
   feesAsAllowableCost: boolean;
   feesAsSolDisposals: boolean;
   inboundSolAtMarketValue: boolean;
+  /** Keyed `${"in"|"out"}:${counterparty}`. */
+  transferDecisions?: ReadonlyMap<string, TransferTreatment>;
+  /** Addresses whose incoming transfers are burns (destroyed tokens). */
+  burnAddresses?: ReadonlySet<string>;
 }
 
 export const DEFAULT_UK_OPTIONS: UkOptions = {
@@ -148,22 +160,36 @@ export function computeUk(
         break;
       }
       case "transfer_in": {
+        const decided = e.counterparty ? options.transferDecisions?.get(`in:${e.counterparty}`) : undefined;
         for (const l of e.legs) {
           if (l.raw <= 0n) continue;
-          const v = options.inboundSolAtMarketValue ? quoteValue(l.mint, l.raw, l.decimals, at) : undefined;
+          const wantValue = decided ? decided === "market_value" : options.inboundSolAtMarketValue;
+          const v = wantValue ? quoteValue(l.mint, l.raw, l.decimals, at) : undefined;
           if (v !== undefined) push(acqs, l.mint, { id: id(sig, "in"), day, qty: l.raw, cost: v });
           else {
             push(acqs, l.mint, { id: id(sig, "in"), day, qty: l.raw, cost: ZERO });
-            flags.push({ kind: l.mint === SOL ? "inbound_sol_unpriced" : "inbound_token_zero_cost", signature: sig, asset: l.mint });
+            if (!decided) flags.push({ kind: l.mint === SOL ? "inbound_sol_unpriced" : "inbound_token_zero_cost", signature: sig, asset: l.mint });
           }
         }
         break;
       }
       case "transfer_out": {
+        const cp = e.counterparty;
+        const decided =
+          (cp ? options.transferDecisions?.get(`out:${cp}`) : undefined) ?? (cp && options.burnAddresses?.has(cp) ? "burn" : undefined);
         for (const l of e.legs) {
           if (l.raw >= 0n) continue;
-          push(removals, l.mint, { id: id(sig, "out"), day, qty: -l.raw });
-          flags.push({ kind: "outbound_unknown", signature: sig, asset: l.mint });
+          const qty = -l.raw;
+          if (decided === "burn") {
+            push(disps, l.mint, { id: id(sig, "burn"), day, qty, proceeds: ZERO, extraCosts: ZERO, signature: sig, role: l.mint === SOL || stableMints.has(l.mint) ? "quote" : "token" });
+          } else if (decided === "payment") {
+            const v = quoteValue(l.mint, qty, l.decimals, at);
+            if (v === undefined) flags.push({ kind: "unpriced_trade", signature: sig, asset: l.mint });
+            push(disps, l.mint, { id: id(sig, "pay-out"), day, qty, proceeds: v ?? ZERO, extraCosts: ZERO, signature: sig, role: l.mint === SOL || stableMints.has(l.mint) ? "quote" : "token" });
+          } else {
+            push(removals, l.mint, { id: id(sig, "out"), day, qty });
+            if (!decided) flags.push({ kind: "outbound_unknown", signature: sig, asset: l.mint });
+          }
         }
         break;
       }

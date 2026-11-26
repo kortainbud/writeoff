@@ -206,6 +206,9 @@ describe("classify (ENG-002/003/004)", () => {
       ctx(),
     );
     expect(out.kind).toBe("transfer_out");
+    expect(out.counterparty).toBe("Someone");
+    const solIn = classify(tx({ keys: [W, "Exchange1"], pre: [SOLL, 50 * SOLL], post: [3 * SOLL, 48 * SOLL - 5_000], fee: 5_000 }), ctx());
+    expect(solIn).toMatchObject({ kind: "transfer_in", counterparty: "Exchange1" });
     const none = classify(tx({ keys: [RELAYER, POOL, W], pre: [SOLL, 0, SOLL], post: [SOLL - 5_000, 5_000, SOLL] }), ctx());
     expect(none.kind).toBe("no_change");
   });

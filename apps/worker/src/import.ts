@@ -3,24 +3,15 @@
  *   fetching    → new raw pages from Helius (incremental per wallet), stored + indexed
  *   reading     → all raw pages for the user's wallets, de-duplicated, classified as one set
  *   pricing     → shared SOL/USD + FX cache, trade-side pricing
- *   calculating → events and legs replaced for the user (tax engine plugs in here next)
+ *   calculating → events and legs replaced for the user, then the UK calculation + fix-it queue
  * Progress is written to import_jobs.progress so the UI can stream it (Supabase Realtime).
  */
-import { and, eq, inArray, sql } from "drizzle-orm";
-import {
-  classify,
-  CLASSIFIER_VERSION,
-  createPriceLookup,
-  JITO_TIP_ACCOUNTS,
-  priceEvent,
-  QUOTE_MINTS,
-  SOL,
-  type ClassifiedEvent,
-  type RawTx,
-} from "@writeoff/engine";
+import { and, eq, sql } from "drizzle-orm";
+import { CLASSIFIER_VERSION, priceEvent, QUOTE_MINTS } from "@writeoff/engine";
 import { fetchHistory, type HeliusClient, type RawPageStore } from "@writeoff/chain";
 import { chainWallets, eventLegs, events, importJobs, rawPages, transactions, wallets, type createDb } from "@writeoff/db";
-import { ensureFx, ensureSolMinutes, loadFx, loadSolMinutes } from "./price-cache";
+import { calculateUk, type CalcResult } from "./calculate";
+import { loadClassified, loadPrices } from "./load";
 
 type Db = ReturnType<typeof createDb>["db"];
 type Stage = "fetching" | "reading" | "pricing" | "calculating" | "done";
@@ -46,6 +37,7 @@ export interface ImportResult {
   priced: number;
   unknown: number;
   timingsMs: Record<string, number>;
+  calc: CalcResult;
 }
 
 const TRADE_KINDS = new Set(["buy", "sell", "swap_token_token"]);
@@ -127,23 +119,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     await save("reading");
 
     // ── reading: all pages for all the user's wallets, classified as one set ─────
-    const addresses = userWallets.map((w) => w.address);
-    const pages = addresses.length ? await db.select().from(rawPages).where(inArray(rawPages.address, addresses)) : [];
-    const bySig = new Map<string, RawTx & { transactionIndex?: number }>();
-    for (const p of pages) {
-      for (const t of (await store.get(p.objectKey)) as (RawTx & { transactionIndex?: number })[]) {
-        const sig = t.transaction.signatures[0];
-        if (sig && !bySig.has(sig)) bySig.set(sig, t);
-      }
-    }
-    const ordered = [...bySig.values()].sort((a, b) => a.slot - b.slot || (a.transactionIndex ?? 0) - (b.transactionIndex ?? 0));
-    const ctx = {
-      userWallets: new Set(addresses),
-      jitoTipAccounts: JITO_TIP_ACCOUNTS,
-      platformFeeAccounts: new Set<string>(),
-      quoteMints: STABLES,
-    };
-    const classified: ClassifiedEvent[] = ordered.map((t) => classify(t, ctx));
+    const { events: classified } = await loadClassified(db, store, job.userId);
     counters.transactions = classified.length;
     counters.swaps = classified.filter((e) => TRADE_KINDS.has(e.kind)).length;
     counters.tokens = new Set(classified.flatMap((e) => (e.token ? [e.token.mint] : []))).size;
@@ -152,16 +128,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     await save("pricing");
 
     // ── pricing ───────────────────────────────────────────────────────────
-    const trades = classified.filter((e) => TRADE_KINDS.has(e.kind) && e.blockTime !== null);
-    const times = trades.map((e) => e.blockTime!);
-    let lookup = createPriceLookup(new Map(), []);
-    if (times.length) {
-      const from = Math.min(...times);
-      const to = Math.max(...times);
-      await ensureSolMinutes(db, trades.filter((e) => e.quote?.mint === SOL).map((e) => e.blockTime!));
-      await ensureFx(db, from, to);
-      lookup = createPriceLookup(await loadSolMinutes(db, from - 600, to), await loadFx(db, from, to));
-    }
+    const lookup = await loadPrices(db, classified);
     lap("pricing");
     await save("calculating");
 
@@ -217,6 +184,8 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
       }
     });
     lap("writing");
+    const calc = await calculateUk(db, job.userId, classified, lookup);
+    lap("calculating");
     await save("done", { status: "done", finishedAt: new Date() });
 
     return {
@@ -226,6 +195,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
       priced,
       unknown: classified.filter((e) => e.kind === "unknown").length,
       timingsMs: timings,
+      calc,
     };
   } catch (err) {
     await db

@@ -31,3 +31,8 @@ export const UK_TAX_PARAMETERS: ReadonlyMap<string, { annualExemptAmount: string
   ["2025-26", { annualExemptAmount: "3000", basicRate: "0.18", higherRate: "0.24", source: "https://www.gov.uk/guidance/capital-gains-tax-rates-and-allowances" }],
   ["2026-27", { annualExemptAmount: "3000", basicRate: "0.18", higherRate: "0.24", source: "UNVERIFIED: assumed unchanged from 2025-26" }],
 ]);
+
+/** Addresses that destroy what's sent to them (BLUEPRINT G-21: treated as a disposal for £0, [ADVISER]). */
+export const BURN_ADDRESSES: ReadonlySet<string> = new Set([
+  "1nc1nerator11111111111111111111111111111111", // Solana incinerator
+]);

@@ -7,7 +7,7 @@ import { extractDeltas, type TxDeltas } from "./deltas";
  * DEX was used. Registries (Jito tip accounts, platform fee accounts, quote assets) are data.
  */
 
-export const CLASSIFIER_VERSION = "0.1.0";
+export const CLASSIFIER_VERSION = "0.2.0";
 
 export type EventKind =
   | "buy"
@@ -62,6 +62,11 @@ export interface ClassifiedEvent {
   feePaidByOther: boolean;
   /** True when rent for new token accounts appears to have been funded by the relayer. */
   rentFundedByOther: boolean;
+  /**
+   * Transfers only: the address on the other side (largest opposite balance change outside the
+   * user's wallets, by owner for tokens). Used by the fix-it queue and wallet linking.
+   */
+  counterparty?: string;
   classifierVersion: string;
 }
 
@@ -111,6 +116,42 @@ function byMint(legs: Leg[]): Map<string, { raw: bigint; decimals: number }> {
     m.set(l.mint, { raw: (prev?.raw ?? 0n) + l.raw, decimals: l.decimals });
   }
   return m;
+}
+
+/** The non-user address with the largest opposite movement of `mint` (SOL by account, tokens by owner). */
+function counterpartyFor(tx: RawTx, ctx: ClassifyContext, mint: string, direction: 1n | -1n): string | undefined {
+  const meta = tx.meta!;
+  let best: string | undefined;
+  let bestAmt = 0n;
+  if (mint === SOL) {
+    const keys = accountKeys(tx);
+    keys.forEach((k, i) => {
+      if (ctx.userWallets.has(k)) return;
+      const d = (BigInt(meta.postBalances[i]!) - BigInt(meta.preBalances[i]!)) * -direction;
+      if (d > bestAmt) {
+        bestAmt = d;
+        best = k;
+      }
+    });
+    return best;
+  }
+  const byOwner = new Map<string, bigint>();
+  const add = (list: typeof meta.postTokenBalances, sign: bigint) => {
+    for (const b of list ?? []) {
+      if (b.mint !== mint || !b.owner || ctx.userWallets.has(b.owner)) continue;
+      byOwner.set(b.owner, (byOwner.get(b.owner) ?? 0n) + sign * BigInt(b.uiTokenAmount.amount));
+    }
+  };
+  add(meta.postTokenBalances, 1n);
+  add(meta.preTokenBalances, -1n);
+  for (const [owner, d] of byOwner) {
+    const opposite = d * -direction;
+    if (opposite > bestAmt) {
+      bestAmt = opposite;
+      best = owner;
+    }
+  }
+  return best;
 }
 
 export function classify(tx: RawTx, ctx: ClassifyContext): ClassifiedEvent {
@@ -212,7 +253,13 @@ export function classify(tx: RawTx, ctx: ClassifyContext): ClassifiedEvent {
     return { ...base_, kind: "swap_token_token", token: asLeg(...tokenIns[0]!), legs };
   }
   // Single-direction movements with nothing coming back: transfers (or airdrops/burns, decided later).
-  if (outs.length === 0) return { ...base_, kind: "transfer_in", legs };
-  if (ins.length === 0) return { ...base_, kind: "transfer_out", legs };
+  if (outs.length === 0) {
+    const cp = counterpartyFor(tx, ctx, ins[0]![0], 1n);
+    return { ...base_, kind: "transfer_in", legs, ...(cp ? { counterparty: cp } : {}) };
+  }
+  if (ins.length === 0) {
+    const cp = counterpartyFor(tx, ctx, outs[0]![0], -1n);
+    return { ...base_, kind: "transfer_out", legs, ...(cp ? { counterparty: cp } : {}) };
+  }
   return { ...base_, kind: "unknown", legs };
 }

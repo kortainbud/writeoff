@@ -12,3 +12,4 @@ export * from "./price";
 export * from "./uk/matching";
 export * from "./uk/build";
 export * from "./uk/summary";
+export * from "./fixit";
