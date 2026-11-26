@@ -1,0 +1,15 @@
+/* Design tokens: BLUEPRINT §9.4. Dark is the app default. */
+:root {
+  --bg: #0a0b0d;
+  --panel: #121418;
+  --border: #1f232a;
+  --text: #e8eaed;
+  --text-quiet: #8a919c;
+  --accent: #7cffb2;
+  --gain: #3fd68a;
+  --loss: #ff5c7a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font-family: var(--font-geist-sans), system-ui, sans-serif; font-size: 14px; line-height: 1.45; }
+.num { font-variant-numeric: tabular-nums slashed-zero; }
