@@ -134,6 +134,16 @@ describe("edge cases", () => {
   });
 });
 
+describe("regressions", () => {
+  it("gives byte-identical results whatever the input order (fast-check seed 96644600)", () => {
+    const d = "2025-01-01";
+    const acqs = [acq("a1", d, 1, 3)];
+    const disps = [disp("d0", d, 1, 0), disp("d2", d, 1, 0), disp("d3", d, 272112, 0)];
+    const total = (r: ReturnType<typeof matchUk>) => r.disposals.reduce((s, x) => s.plus(x.gain), new Dec(0)).toString();
+    expect(total(matchUk(acqs, [...disps].reverse()))).toBe(total(matchUk(acqs, disps)));
+  });
+});
+
 describe("invariants (property tests, BLUEPRINT §12.3)", () => {
   const day = (n: number) => new Date(Date.UTC(2025, 0, 1) + n * 86_400_000).toISOString().slice(0, 10);
   const op = fc.record({

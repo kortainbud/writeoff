@@ -95,7 +95,15 @@ interface DayDisp {
   matches: Match[];
 }
 
-export function matchUk(acquisitions: Acquisition[], disposals: Disposal[], removals: Removal[] = []): MatchResult {
+const byDayThenId = <T extends { day: string; id: string }>(a: T, b: T) =>
+  a.day < b.day ? -1 : a.day > b.day ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+export function matchUk(acquisitionsIn: Acquisition[], disposalsIn: Disposal[], removalsIn: Removal[] = []): MatchResult {
+  // Canonical order so results are byte-identical whatever order the inputs arrive in
+  // (decimal sums depend on addition order in the last digits).
+  const acquisitions = [...acquisitionsIn].sort(byDayThenId);
+  const disposals = [...disposalsIn].sort(byDayThenId);
+  const removals = [...removalsIn].sort(byDayThenId);
   const acqByDay = new Map<string, DayAcq>();
   for (const a of acquisitions) {
     if (a.qty <= 0n) continue;
