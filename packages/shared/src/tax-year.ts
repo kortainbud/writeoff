@@ -67,3 +67,16 @@ export function taxYearFor(
 ): string {
   return jurisdiction === "UK" ? ukTaxYear(instant) : usTaxYear(instant, timeZone);
 }
+
+/**
+ * UTC bounds of a UK tax year label ("2025-26"): [6 Apr 00:00 London, next 6 Apr 00:00 London).
+ * 6 April is always in British Summer Time (BST starts the last Sunday of March), so 00:00 London
+ * is 23:00 UTC on 5 April.
+ */
+export function ukTaxYearBounds(label: string): { start: Date; end: Date } {
+  const m = /^(\d{4})-(\d{2})$/.exec(label);
+  if (!m) throw new RangeError(`not a UK tax year: ${label}`);
+  const y = Number(m[1]);
+  if ((y + 1) % 100 !== Number(m[2])) throw new RangeError(`not a UK tax year: ${label}`);
+  return { start: new Date(Date.UTC(y, 3, 5, 23)), end: new Date(Date.UTC(y + 1, 3, 5, 23)) };
+}

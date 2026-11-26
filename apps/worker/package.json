@@ -10,7 +10,8 @@
     "price": "tsx --env-file=../../.env.local src/cli/price-report.ts",
     "ingest": "tsx --env-file=../../.env.local src/cli/import.ts",
     "tax": "tsx --env-file=../../.env.local src/cli/tax-report.ts",
-    "fixit": "tsx --env-file=../../.env.local src/cli/fixit.ts"
+    "fixit": "tsx --env-file=../../.env.local src/cli/fixit.ts",
+    "start": "tsx --env-file=../../.env.local src/main.ts"
   },
   "dependencies": {
     "@writeoff/chain": "workspace:*",

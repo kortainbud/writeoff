@@ -1,0 +1,84 @@
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { ukTaxYear, ukTaxYearBounds } from "@writeoff/shared";
+import { disposals, events, fixitItems, yearSummaries } from "@writeoff/db";
+import { dec, ok, requireUser, route } from "@/lib/api";
+import { db } from "@/lib/db";
+import { currentRun } from "@/lib/queries";
+
+/**
+ * Dashboard data (UI-DSH, BLUEPRINT §10.2 GET /api/summary). Figures are decimal strings.
+ * `year` defaults to the latest tax year with disposals, else the current UK tax year.
+ */
+export const GET = route(async (req) => {
+  const { userId } = await requireUser(req);
+  const url = new URL(req.url);
+  const run = await currentRun(userId);
+  const [openFixits] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(fixitItems)
+    .where(and(eq(fixitItems.userId, userId), eq(fixitItems.status, "open")));
+  if (!run) return ok({ ready: false, fixitOpen: openFixits?.n ?? 0 });
+
+  const years = await db.select().from(yearSummaries).where(eq(yearSummaries.calcRunId, run.id)).orderBy(desc(yearSummaries.taxYear));
+  const year = url.searchParams.get("year") ?? years[0]?.taxYear ?? ukTaxYear(new Date());
+  const s = years.find((y) => y.taxYear === year);
+  const { start, end } = ukTaxYearBounds(year);
+
+  // Cumulative realised P&L by UK day (all disposals: tokens and the SOL/stablecoins spent).
+  const daily = await db
+    .select({ day: disposals.day, net: sql<string>`sum(${disposals.gainGbp})::text` })
+    .from(disposals)
+    .where(and(eq(disposals.calcRunId, run.id), eq(disposals.taxYear, year)))
+    .groupBy(disposals.day)
+    .orderBy(disposals.day);
+  let running = 0;
+  // Display-only series: floats are fine here (never used for a tax figure).
+  const pnlSeries = daily.map((d) => {
+    running += Number(d.net);
+    return { day: d.day, cumulative: running.toFixed(2) };
+  });
+
+  // Biggest winners and losers by token (memecoins only, not SOL/stablecoins).
+  const byToken = await db
+    .select({ asset: disposals.asset, gain: sql<string>`sum(${disposals.gainGbp})::text`, sales: sql<number>`count(*)::int` })
+    .from(disposals)
+    .where(and(eq(disposals.calcRunId, run.id), eq(disposals.taxYear, year), eq(disposals.assetRole, "token")))
+    .groupBy(disposals.asset);
+  const sorted = byToken.sort((a, b) => Number(b.gain) - Number(a.gain));
+
+  const [fees] = await db
+    .select({
+      lamports: sql<string>`coalesce(sum(${events.feeBase} + ${events.feePriority} + ${events.jitoTip} + ${events.platformFee}), 0)::text`,
+    })
+    .from(events)
+    .where(and(eq(events.userId, userId), gte(events.blockTime, start), lt(events.blockTime, end)));
+
+  return ok({
+    ready: true,
+    calcRunId: run.id,
+    engineVersion: run.engineVersion,
+    year,
+    years: years.map((y) => y.taxYear),
+    fixitOpen: openFixits?.n ?? 0,
+    figures: s
+      ? {
+          estimateLowGbp: dec(s.estimateLowGbp),
+          estimateHighGbp: dec(s.estimateHighGbp),
+          netGbp: dec(s.netGbp),
+          netTokensGbp: dec(s.netTokensGbp),
+          netQuoteGbp: dec(s.netQuoteGbp),
+          gainsGbp: dec(s.gainsGbp),
+          lossesGbp: dec(s.lossesGbp),
+          proceedsGbp: dec(s.proceedsGbp),
+          costsGbp: dec(s.costsGbp),
+          disposals: s.disposals,
+          swaps: s.swaps,
+          autoPricedPct: dec(s.autoPricedPct),
+          feesLamports: fees?.lamports ?? "0",
+        }
+      : null,
+    pnlSeries,
+    winners: sorted.slice(0, 5).filter((t) => Number(t.gain) > 0),
+    losers: sorted.slice(-5).reverse().filter((t) => Number(t.gain) < 0),
+  });
+});

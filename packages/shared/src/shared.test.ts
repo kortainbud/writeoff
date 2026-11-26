@@ -46,3 +46,40 @@ describe("tax years", () => {
     expect(usTaxYear(new Date("2027-01-01T06:00:00Z"))).toBe("2027");
   });
 });
+
+import { isSolanaAddress, parseWalletList, shortAddress } from "./address";
+
+describe("Solana addresses", () => {
+  it("accepts real 32-byte addresses and rejects everything else", () => {
+    expect(isSolanaAddress("96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5")).toBe(true);
+    expect(isSolanaAddress("11111111111111111111111111111111")).toBe(true); // system program, 32 zero bytes
+    expect(isSolanaAddress("So11111111111111111111111111111111111111112")).toBe(true);
+    expect(isSolanaAddress("0OIl" + "a".repeat(40))).toBe(false); // invalid base58 characters
+    expect(isSolanaAddress("abc")).toBe(false);
+    expect(isSolanaAddress("96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU59")).toBe(false); // 45 chars: too long
+    expect(isSolanaAddress("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")).toBe(false); // decodes to 33 bytes
+  });
+
+  it("parses a pasted list, de-duplicating and keeping order", () => {
+    const a = "96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5";
+    const b = "HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe";
+    expect(parseWalletList(`${a}\n${b}, ${a}  nope`)).toEqual({ valid: [a, b], invalid: ["nope"] });
+  });
+
+  it("shortens in the middle", () => {
+    expect(shortAddress("96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5")).toBe("96gY…rZU5");
+  });
+});
+
+import { ukTaxYearBounds } from "./tax-year";
+
+describe("ukTaxYearBounds", () => {
+  it("agrees with ukTaxYear at both edges", () => {
+    const { start, end } = ukTaxYearBounds("2025-26");
+    expect(ukTaxYear(start)).toBe("2025-26");
+    expect(ukTaxYear(new Date(start.getTime() - 1))).toBe("2024-25");
+    expect(ukTaxYear(new Date(end.getTime() - 1))).toBe("2025-26");
+    expect(ukTaxYear(end)).toBe("2026-27");
+    expect(() => ukTaxYearBounds("2025-27")).toThrow(RangeError);
+  });
+});
