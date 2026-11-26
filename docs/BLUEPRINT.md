@@ -131,6 +131,8 @@ These came out of reading the brief against how the engine has to work. Each map
 | G-16 | **Token-2022 transfer fees, wSOL wrap/unwrap, LP positions, staking, perps.** | Edge cases in the engine. | wSOL = SOL. Token-2022 transfer fees = allowable cost. LP add/remove, staking and lending are out of scope for MVP: classified as `unsupported_defi` and shown in fix-it with "we don't calculate this yet" plus the raw deltas. |
 | G-17 | **Anonymous use from the hero wallet box**: does the free preview need sign-in? | Friction vs abuse and Helius cost. | No sign-in for the preview (anonymous session, rate-limited). Sign-in is required to save, pay, share, or add more than 3 wallets. |
 | G-18 | **Ownership of pasted wallets.** Anyone can paste anyone's public wallet. | Privacy and reputational risk (e.g. computing a public figure's PnL). | Data is public on-chain, so calculating is allowed. Share cards never show a wallet address by default. Accountant links are only for signed-in owners. Ownership proof (SIWS) is optional, and a "verified owner" badge appears on share cards only when proven. |
+| G-19 | **Memecoins traded against USDC, not SOL** (found 26 Nov in the first real test wallet: 68 of ~100 trades were memecoin↔USDC via Jupiter-routed swaps). | Before 6 Apr 2027 USDC is a cryptoasset, so every USDC-funded buy is also a **disposal of USDC**, with small gains/losses from USD/GBP movement. The blueprint only described a SOL pool. | Generalise TAX-UK-002 to **quote-asset pools**: SOL, USDC, USDT, USD1 (and any token used as the paying side) each get their own Section 104 pool with same-day/30-day matching. Stablecoin exemption flag (G-15) switches stablecoin disposals off from 6 Apr 2027. [ADVISER] question 13. |
+| G-20 | **Gasless / relayer-paid transactions** (same wallet: 109 of 156 transactions had their network fee paid by a third-party fee payer, mostly one relayer, via an unidentified router program `6Vo3…uTAB`). | The user paid no SOL network fee, so there's no fee cost to allow; the platform's charge may instead be taken from the USDC/token leg, and token-account rent may be funded by the relayer (40 accounts opened, none paid visibly by the user). | ENG-002/003: when the fee payer is outside the user set, record no network fee; detect platform charges taken in the quote token via the venue registry; treat relayer-funded rent as not the user's deposit (no rent refund owed to the user's SOL pool). Identify the router and relayer and add them to `venue_registry`. |
 
 ### 2.5 Contradictions resolved
 
@@ -422,7 +424,7 @@ Format: **ID · Name** (Priority). Each block lists description, inputs → outp
 - Output: `disposals` with `matches[]` (rule, quantity, cost, source acquisition or pool snapshot), gain or loss, and a one-line rule explanation.
 - AC: reproduces HMRC worked examples CRYPTO22251–22257 to the penny; property tests (§12.3) hold.
 
-**TAX-UK-002 · SOL pool** (P0) · [ADVISER]
+**TAX-UK-002 · SOL pool and other quote-asset pools** (P0) · [ADVISER] (see G-19: the same treatment applies to USDC/USDT/USD1 when they're the paying side)
 - SOL is a cryptoasset with its own pool. Each buy of a token with SOL = disposal of that SOL at market value (same GBP value as the token's cost). Each sell for SOL = acquisition of SOL at that value. Fees paid in SOL are disposals of SOL too [ADVISER: de minimis treatment of fees as disposals vs allowable cost only; both computed, method selectable by config, default per adviser].
 - Same-day/30-day rules apply to SOL as well (heavy traders will have massive same-day matching).
 - AC: a round trip (SOL → token → SOL) within a day yields token gain + SOL same-day match consistent with hand calculation in the test pack.
@@ -1485,6 +1487,8 @@ Rule: each fact lives in one file; others link to it by section or requirement I
 10. SA108 2025/26 cryptoasset box mapping and required attachments/computations.
 11. Wording of "not tax advice" and the report's adviser-review notice.
 12. Any impact of the draft stablecoin exemption before 6 Apr 2027 (expect none).
+13. When memecoins are bought and sold with USDC (G-19), is each USDC spend a disposal of USDC matched under same-day/30-day/S104, with GBP gains from USD/GBP movement? Any simplification HMRC accepts for stablecoins before 6 Apr 2027?
+14. Gasless trades (G-20): if a platform takes its fee from the USDC leg rather than as a SOL network fee, is it an allowable incidental cost?
 
 ---
 
