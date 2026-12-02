@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { fixitItems } from "@writeoff/db";
 import { ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
+import { tokenMeta } from "@/lib/queries";
 
 /** Fix-it queue (UI-FIX). Open items first, biggest groups first. */
 export const GET = route(async (req) => {
@@ -17,7 +18,9 @@ export const GET = route(async (req) => {
     .from(fixitItems)
     .where(eq(fixitItems.userId, userId))
     .groupBy(fixitItems.status);
+  const mints = rows.flatMap((i) => Object.keys((i.payload as { amounts?: Record<string, string> }).amounts ?? {}));
   return ok({
+    tokens: await tokenMeta(mints),
     items: rows.map((i) => ({ id: i.id, kind: i.kind, status: i.status, payload: i.payload, answer: i.answer })),
     counts: Object.fromEntries(counts.map((c) => [c.status, c.n])),
   });

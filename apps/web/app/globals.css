@@ -1,15 +1,159 @@
-/* Design tokens: BLUEPRINT §9.4. Dark is the app default. */
+@import "tailwindcss";
+@import "./lc.css";
+
+/* Design tokens: BLUEPRINT §9.4. Dark is the app default; .theme-light for accountant/print. */
 :root {
-  --bg: #0a0b0d;
-  --panel: #121418;
-  --border: #1f232a;
-  --text: #e8eaed;
-  --text-quiet: #8a919c;
-  --accent: #7cffb2;
-  --gain: #3fd68a;
-  --loss: #ff5c7a;
+  /* LocalCan-derived system: warm stone neutrals, pale green action, forest surfaces. */
+  --bg: #0c0a09;          /* stone-950 */
+  --panel: #1c1917;       /* stone-900, sunken card */
+  --panel-2: #292524;     /* stone-800 */
+  --border: #292524;      /* stone-800 frame lines */
+  --border-strong: #44403b; /* stone-700 */
+  --outline: #57534d;     /* stone-600, outline buttons */
+  --text: #f5f5f4;        /* stone-100 */
+  --text-quiet: #a6a09b;  /* stone-400 */
+  --text-faint: #79716b;  /* stone-500 */
+  --accent: #a7e68f;
+  --accent-ink: #0b1d0b;
+  --forest: #0b1d0b;
+  --forest-2: #253f30;
+  --gain: #05df72;        /* green-400 */
+  --loss: #ff6568;        /* red-400 */
+  --warn: #ffd541;
+  --info: #96e7fe;
+  --focus: #a7e68f;
+  --tag-bg: #000000;
+  --tag-fg: #e7e5e4;
+  --overlay-shadow: 0 0 0 1px var(--border), 0 24px 24px rgb(0 0 0 / 0.35);
+  /* Dot language */
+  --dot-unlit: #292524;
+  --dot-zero: #57534d;
+  --dot-texture: transparent;
+  color-scheme: dark;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
-body { font-family: var(--font-geist-sans), system-ui, sans-serif; font-size: 14px; line-height: 1.45; }
-.num { font-variant-numeric: tabular-nums slashed-zero; }
+.theme-light {
+  --bg: #e7e5e4;          /* stone-200 */
+  --panel: #f5f5f4;
+  --panel-2: #ffffff;
+  --border: #d6d3d1;
+  --border-strong: #a6a09b;
+  --outline: #a6a09b;
+  --text: #1c1917;
+  --text-quiet: #57534d;
+  --text-faint: #79716b;
+  --accent: #a7e68f;
+  --accent-ink: #0b1d0b;
+  --gain: #00a544;
+  --loss: #e40014;
+  --tag-bg: #1c1917;
+  --tag-fg: #ffffff;
+  --dot-unlit: #d6d3d1;
+  --dot-zero: #a6a09b;
+  --dot-texture: transparent;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-quiet: var(--text-quiet);
+  --color-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-outline: var(--outline);
+  --color-tag-bg: var(--tag-bg);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-cascadia), ui-monospace, monospace;
+  --font-pixel: var(--font-geist-pixel-circle), var(--font-cascadia), monospace;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html, body { background-color: var(--bg); color: var(--text); }
+  body { font-family: var(--font-sans); font-size: 14px; line-height: 1.45; letter-spacing: -0.01em; font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
+  h1 { letter-spacing: -0.05em; font-weight: 600; line-height: 1; text-wrap: balance; }
+  h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: rgb(167 230 143 / 0.3); }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+/* Small uppercase mono labels, for panel titles and data keys. */
+@utility label-micro {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+/* Black mono chip used as a section title (LocalCan .lc-card-tag). */
+@utility card-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: 4px;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* Dot-matrix numerals for headline figures. */
+@utility font-pixel {
+  font-family: var(--font-pixel);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+/* Dotted texture fill for a surface. */
+@utility dot-field {
+  background-image: radial-gradient(var(--dot-texture) 1px, transparent 1.2px);
+  background-size: 10px 10px;
+}
+/* Sunken card inside the frame (LocalCan .lc-card). */
+@utility panel {
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+/* Hover/focus ring used by buttons and linked cards. */
+@utility ring-hover {
+  transition: box-shadow 150ms var(--ease-out), border-color 150ms var(--ease-out);
+  &:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 12%, transparent); }
+}
+
+/* Skeletons mirror the final layout (§9.6). No shimmer gradient: a quiet opacity pulse. */
+.skeleton { background: var(--panel-2); border-radius: 6px; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+
+/* Digit tick when a total lands (§9.6). */
+.tick-in { display: inline-block; animation: tick 180ms var(--ease-out) both; }
+@keyframes tick { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.fade-in { animation: fade 180ms var(--ease-out) both; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .tick-in, .fade-in { animation: none; }
+  * { transition-duration: 0ms !important; }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }

@@ -24,8 +24,20 @@ export interface PageRequest {
   limit?: number;
 }
 
+/** Display metadata for a mint (DAS `getAssetBatch`, verified 2 Dec 2026). Never used in a tax figure. */
+export interface AssetMeta {
+  mint: string;
+  symbol: string | null;
+  name: string | null;
+  decimals: number | null;
+  iconUrl: string | null;
+  tokenProgram: string | null;
+}
+
 export interface HeliusClient {
   getTransactionsForAddress(address: string, req?: PageRequest): Promise<HeliusPage>;
+  /** Up to 1,000 mints per call; unknown mints are omitted. */
+  getAssetBatch?(mints: string[]): Promise<AssetMeta[]>;
 }
 
 export interface HeliusClientOptions {
@@ -96,6 +108,28 @@ export function createHeliusClient(opts: HeliusClientOptions): HeliusClient {
   }
 
   return {
+    async getAssetBatch(mints) {
+      if (!mints.length) return [];
+      type Asset = {
+        id: string;
+        token_info?: { symbol?: string; decimals?: number; token_program?: string };
+        content?: { metadata?: { name?: string; symbol?: string }; links?: { image?: string }; files?: { cdn_uri?: string; uri?: string }[] };
+      } | null;
+      const result = (await call({ jsonrpc: "2.0", id: 1, method: "getAssetBatch", params: { ids: mints.slice(0, 1000) } })) as Asset[] | null;
+      const clean = (v: string | undefined) => (v && v.trim() ? v.trim().slice(0, 64) : null);
+      return (result ?? []).flatMap((a) =>
+        a?.id
+          ? [{
+              mint: a.id,
+              symbol: clean(a.token_info?.symbol ?? a.content?.metadata?.symbol),
+              name: clean(a.content?.metadata?.name),
+              decimals: typeof a.token_info?.decimals === "number" ? a.token_info.decimals : null,
+              iconUrl: a.content?.files?.[0]?.cdn_uri ?? a.content?.links?.image ?? null,
+              tokenProgram: a.token_info?.token_program ?? null,
+            }]
+          : [],
+      );
+    },
     async getTransactionsForAddress(address, req = {}) {
       const slot: Record<string, number> = {};
       if (req.afterSlot !== undefined) slot.gt = req.afterSlot;

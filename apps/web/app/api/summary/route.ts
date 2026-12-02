@@ -3,7 +3,7 @@ import { ukTaxYear, ukTaxYearBounds } from "@writeoff/shared";
 import { disposals, events, fixitItems, yearSummaries } from "@writeoff/db";
 import { dec, ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
-import { currentRun } from "@/lib/queries";
+import { currentRun, tokenMeta } from "@/lib/queries";
 
 /**
  * Dashboard data (UI-DSH, BLUEPRINT §10.2 GET /api/summary). Figures are decimal strings.
@@ -53,6 +53,11 @@ export const GET = route(async (req) => {
     .from(events)
     .where(and(eq(events.userId, userId), gte(events.blockTime, start), lt(events.blockTime, end)));
 
+  const winners = sorted.slice(0, 5).filter((t) => Number(t.gain) > 0);
+  const losers = sorted.slice(-5).reverse().filter((t) => Number(t.gain) < 0);
+  const meta = await tokenMeta([...winners, ...losers].map((t) => t.asset));
+  const withMeta = (t: (typeof sorted)[number]) => ({ ...t, gain: dec(t.gain), ...(meta[t.asset] ?? { symbol: null, name: null, iconUrl: null }) });
+
   return ok({
     ready: true,
     calcRunId: run.id,
@@ -78,7 +83,8 @@ export const GET = route(async (req) => {
         }
       : null,
     pnlSeries,
-    winners: sorted.slice(0, 5).filter((t) => Number(t.gain) > 0),
-    losers: sorted.slice(-5).reverse().filter((t) => Number(t.gain) < 0),
+    // Sorting/sign tests only; the figures themselves stay decimal strings.
+    winners: winners.map(withMeta),
+    losers: losers.map(withMeta),
   });
 });

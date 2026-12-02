@@ -6,10 +6,10 @@
  *   calculating → events and legs replaced for the user, then the UK calculation + fix-it queue
  * Progress is written to import_jobs.progress so the UI can stream it (Supabase Realtime).
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { CLASSIFIER_VERSION, priceEvent, QUOTE_MINTS } from "@writeoff/engine";
 import { fetchHistory, type HeliusClient, type RawPageStore } from "@writeoff/chain";
-import { chainWallets, eventLegs, events, importJobs, rawPages, transactions, wallets, type createDb } from "@writeoff/db";
+import { chainWallets, eventLegs, events, importJobs, rawPages, tokens, transactions, wallets, type createDb } from "@writeoff/db";
 import { calculateUk, type CalcResult } from "./calculate";
 import { loadClassified, loadPrices } from "./load";
 
@@ -130,6 +130,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     counters.tokens = new Set(classified.flatMap((e) => (e.token ? [e.token.mint] : []))).size;
     counters.feesLamports = classified.reduce((a, e) => a + e.fees.base + e.fees.priority + e.fees.jitoTip + e.fees.platform, 0n).toString();
     lap("reading");
+    await saveTokenMeta(db, helius, classified, log);
     await save("pricing");
 
     // ── pricing ───────────────────────────────────────────────────────────
@@ -211,5 +212,46 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     throw err;
   } finally {
     clearInterval(heartbeat);
+  }
+}
+
+/**
+ * Display metadata (ticker, name, icon) for mints we haven't seen, from Helius DAS. Shared across
+ * users. Failure is non-fatal: the UI falls back to "Unknown token" and the short mint.
+ */
+async function saveTokenMeta(db: Db, helius: HeliusClient, classified: { legs: { mint: string; decimals: number }[] }[], log: (m: string) => void) {
+  if (!helius.getAssetBatch) return;
+  const decimalsByMint = new Map<string, number>();
+  for (const e of classified) for (const l of e.legs) decimalsByMint.set(l.mint, l.decimals);
+  const all = [...decimalsByMint.keys()].filter((m) => m !== "SOL");
+  if (!all.length) return;
+  try {
+    const known = new Set<string>();
+    for (let i = 0; i < all.length; i += 5000) {
+      const rows = await db.select({ mint: tokens.mint }).from(tokens).where(inArray(tokens.mint, all.slice(i, i + 5000)));
+      for (const r of rows) known.add(r.mint);
+    }
+    const missing = all.filter((m) => !known.has(m));
+    for (let i = 0; i < missing.length; i += 1000) {
+      const batch = missing.slice(i, i + 1000);
+      const metas = await helius.getAssetBatch(batch);
+      const byMint = new Map(metas.map((m) => [m.mint, m]));
+      const rows = batch.map((mint) => {
+        const m = byMint.get(mint);
+        return {
+          mint,
+          symbol: m?.symbol ?? null,
+          name: m?.name ?? null,
+          decimals: m?.decimals ?? decimalsByMint.get(mint) ?? 0,
+          iconUrl: m?.iconUrl ?? null,
+          tokenProgram: m?.tokenProgram ?? null,
+          firstSeenAt: new Date(),
+        };
+      });
+      await db.insert(tokens).values(rows).onConflictDoNothing();
+    }
+    if (missing.length) log(`  token metadata: ${missing.length} new mints`);
+  } catch (err) {
+    log(`  token metadata skipped: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
