@@ -4,9 +4,11 @@ import { usePathname } from "next/navigation";
 
 export const LEGAL_DOCS: [string, string][] = [
   ["Privacy policy", "/legal/privacy"],
-  ["Cookie policy", "/legal/cookies"],
   ["Terms of service", "/legal/terms"],
-  ["Not tax advice", "/legal/not-tax-advice"],
+  ["Disclaimer", "/legal/not-tax-advice"],
+  ["Security", "/legal/security"],
+  ["Cookie policy", "/legal/cookies"],
+  ["Cookie preferences", "/legal/cookie-preferences"],
 ];
 
 export function LegalNav() {

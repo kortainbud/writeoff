@@ -8,6 +8,8 @@ import { HeroTiles } from "@/components/landing/tile-grid";
 import { K, LandingKeys } from "@/components/landing/keys";
 import { PixelField } from "@/components/dots";
 import { PLANS } from "@/lib/plans";
+import { SiteFooter } from "@/components/site-footer";
+import { ProductsMenu } from "@/components/site-nav";
 import { headers } from "next/headers";
 import { LOCALES, STRIP, localeFor, type Locale } from "@/lib/locale";
 
@@ -143,8 +145,9 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               </Link>
               <div className="flex items-center gap-6 max-sm:gap-3">
                 <div className="flex items-center gap-6 font-medium text-(--lc-subtle) max-sm:gap-4 [&_a:hover]:text-(--lc-main)">
-                  <a className="max-sm:hidden" href="#how">How it works</a>
+                  <ProductsMenu />
                   <a href="#pricing">Pricing</a>
+                  <Link className="max-sm:hidden" href="/guide">Tax guide</Link>
                   <a className="max-sm:hidden" href="#faq">FAQ</a>
                   <Link className="max-sm:hidden" href="/app">Log In</Link>
                 </div>
@@ -483,32 +486,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             </div>
           </section>
 
-          <footer className="py-14">
-            <div className="lc-cell flex gap-12 max-lg:flex-col">
-              <div className="flex flex-col gap-2 lg:flex-1">
-                <div className="-ml-1 flex select-none items-center gap-1 text-base font-bold tracking-tight text-(--lc-main)">
-                  <BrandMark className="-mt-0.5 mr-1 h-6 w-6" />
-                  Writeoff
-                </div>
-                <p className="max-w-[26ch] text-sm leading-5 text-(--lc-muted)">Crypto tax for Solana memecoin traders, worked out from the trades themselves.</p>
-              </div>
-              <div className="w-full max-w-[42rem] columns-2 gap-x-8 md:columns-3">
-                {[
-                  ["Product", [["Start free", "/app/start"], ["Pricing", "#pricing"], ["Dashboard", "/app"]]],
-                  ["Help", [["How it works", "#how"], ["FAQ", "#faq"]]],
-                  ["Legal", [["Privacy", "/legal/privacy"], ["Cookies", "/legal/cookies"], ["Terms", "/legal/terms"], ["Not tax advice", "/legal/not-tax-advice"]]],
-                ].map(([h, links]) => (
-                  <div key={h as string} className="mb-8 flex break-inside-avoid flex-col gap-3">
-                    <div className="text-sm font-medium text-(--lc-main)">{h as string}</div>
-                    {(links as [string, string][]).map(([t, href]) => (
-                      <a key={t} href={href} className="text-sm text-(--lc-muted) no-underline transition-colors hover:text-(--lc-main)">{t}</a>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="lc-cell mt-6 font-mono text-xs text-stone-500">© 2026 Writeoff. Software, not tax advice.</div>
-          </footer>
+          <SiteFooter />
         </main>
       </div>
     </>

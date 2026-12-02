@@ -12,11 +12,14 @@ import { currentRun, tokenMeta } from "@/lib/queries";
 export const GET = route(async (req) => {
   const { userId } = await requireUser(req);
   const url = new URL(req.url);
-  const run = await currentRun(userId);
-  const [openFixits] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(fixitItems)
-    .where(and(eq(fixitItems.userId, userId), eq(fixitItems.status, "open")));
+  // Independent reads in parallel: each one is a database round trip.
+  const [run, [openFixits]] = await Promise.all([
+    currentRun(userId),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(fixitItems)
+      .where(and(eq(fixitItems.userId, userId), eq(fixitItems.status, "open"))),
+  ]);
   if (!run) return ok({ ready: false, fixitOpen: openFixits?.n ?? 0 });
 
   const years = await db.select().from(yearSummaries).where(eq(yearSummaries.calcRunId, run.id)).orderBy(desc(yearSummaries.taxYear));
@@ -24,34 +27,34 @@ export const GET = route(async (req) => {
   const s = years.find((y) => y.taxYear === year);
   const { start, end } = periodBounds(year);
 
-  // Cumulative realised P&L by UK day (all disposals: tokens and the SOL/stablecoins spent).
-  const daily = await db
-    .select({ day: disposals.day, net: sql<string>`sum(${disposals.gainGbp})::text` })
-    .from(disposals)
-    .where(and(eq(disposals.calcRunId, run.id), eq(disposals.taxYear, year)))
-    .groupBy(disposals.day)
-    .orderBy(disposals.day);
+  // Cumulative realised P&L by day, gains by token and fees: three independent reads in parallel.
+  const [daily, byToken, [fees]] = await Promise.all([
+    db
+      .select({ day: disposals.day, net: sql<string>`sum(${disposals.gainGbp})::text` })
+      .from(disposals)
+      .where(and(eq(disposals.calcRunId, run.id), eq(disposals.taxYear, year)))
+      .groupBy(disposals.day)
+      .orderBy(disposals.day),
+    db
+      .select({ asset: disposals.asset, gain: sql<string>`sum(${disposals.gainGbp})::text`, sales: sql<number>`count(*)::int` })
+      .from(disposals)
+      .where(and(eq(disposals.calcRunId, run.id), eq(disposals.taxYear, year), eq(disposals.assetRole, "token")))
+      .groupBy(disposals.asset),
+    db
+      .select({
+        lamports: sql<string>`coalesce(sum(${events.feeBase} + ${events.feePriority} + ${events.jitoTip} + ${events.platformFee}), 0)::text`,
+      })
+      .from(events)
+      .where(and(eq(events.userId, userId), gte(events.blockTime, start), lt(events.blockTime, end))),
+  ]);
   let running = 0;
   // Display-only series: floats are fine here (never used for a tax figure).
   const pnlSeries = daily.map((d) => {
     running += Number(d.net);
     return { day: d.day, cumulative: running.toFixed(2) };
   });
-
   // Biggest winners and losers by token (memecoins only, not SOL/stablecoins).
-  const byToken = await db
-    .select({ asset: disposals.asset, gain: sql<string>`sum(${disposals.gainGbp})::text`, sales: sql<number>`count(*)::int` })
-    .from(disposals)
-    .where(and(eq(disposals.calcRunId, run.id), eq(disposals.taxYear, year), eq(disposals.assetRole, "token")))
-    .groupBy(disposals.asset);
   const sorted = byToken.sort((a, b) => Number(b.gain) - Number(a.gain));
-
-  const [fees] = await db
-    .select({
-      lamports: sql<string>`coalesce(sum(${events.feeBase} + ${events.feePriority} + ${events.jitoTip} + ${events.platformFee}), 0)::text`,
-    })
-    .from(events)
-    .where(and(eq(events.userId, userId), gte(events.blockTime, start), lt(events.blockTime, end)));
 
   const winners = sorted.slice(0, 5).filter((t) => Number(t.gain) > 0);
   const losers = sorted.slice(-5).reverse().filter((t) => Number(t.gain) < 0);

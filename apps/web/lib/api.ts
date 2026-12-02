@@ -65,6 +65,8 @@ export interface SessionUser {
  * The signed-in (or anonymous) user. Never trust a user id from the client: it comes from the
  * verified Supabase session only. Ensures the app's `users` row exists.
  */
+const KNOWN_USERS = new Set<string>();
+
 export async function requireUser(req?: Request): Promise<SessionUser> {
   const supabase = await supabaseServer();
   // Cookie session (browser) or an explicit bearer token (API clients); both verified by Supabase.
@@ -72,6 +74,11 @@ export async function requireUser(req?: Request): Promise<SessionUser> {
   const { data } = bearer ? await supabase.auth.getClaims(bearer) : await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) throw new AppError("UNAUTHENTICATED", "Sign in or start a preview first");
-  await db.insert(users).values({ id: claims.sub, country: "UK" }).onConflictDoNothing();
+  // Make sure the profile row exists, once per user per server instance (saves a DB round trip
+  // on every request after the first).
+  if (!KNOWN_USERS.has(claims.sub)) {
+    await db.insert(users).values({ id: claims.sub }).onConflictDoNothing();
+    KNOWN_USERS.add(claims.sub);
+  }
   return { userId: claims.sub, isAnonymous: claims.is_anonymous === true };
 }
