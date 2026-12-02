@@ -10,7 +10,7 @@ const cascadia = Cascadia_Mono({ subsets: ["latin"], variable: "--font-cascadia"
 
 export const metadata: Metadata = {
   title: { default: "Writeoff: Solana memecoin tax calculator", template: "%s · Writeoff" },
-  description: "Work out the tax on your Solana memecoin trades. Paste your wallets, see what you owe under HMRC rules, and get the figures for your Self Assessment return. One price per tax year.",
+  description: "Memecoin tax software. Writeoff calculates the tax on your Solana memecoin trades, every swap priced from the trade itself, in your currency. Available worldwide, one price per tax year.",
   robots: { index: false, follow: false },
 };
 

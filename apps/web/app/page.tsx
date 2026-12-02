@@ -1,27 +1,34 @@
 import { BrandMark } from "@/components/brand";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowUpDown, Calculator, FileText, Wallet } from "lucide-react";
+import { ArrowUpDown, Calculator, Check, FileText, Wallet } from "lucide-react";
 import { AppDemo } from "@/components/landing/app-demo";
 import { Halftone, type HalftoneVariant } from "@/components/landing/halftone";
 import { HeroTiles } from "@/components/landing/tile-grid";
 import { K, LandingKeys } from "@/components/landing/keys";
 import { PixelField } from "@/components/dots";
 import { PLANS } from "@/lib/plans";
+import { headers } from "next/headers";
+import { LOCALES, STRIP, localeFor, type Locale } from "@/lib/locale";
 
 // Layout, classes and the lc-* design system follow www.localcan.com's markup (see scripts/html_sections.py).
 // Copy, figures and art are Writeoff's own.
 
-const FAQ: [string, string][] = [
-  ["What do I get?", "Your capital gains and losses for the tax year, an estimate of the tax you owe, and the figures for the capital gains pages (SA108) of your Self Assessment return, with every sale listed and explained for your records or your accountant."],
-  ["Is this tax advice?", "No. Writeoff is software that does the maths and shows its working. Check your return with a qualified adviser."],
-  ["Which tax years can I do?", "The 2025/26 UK tax year is included in every paid plan. Unlimited adds previous years, for replying to an HMRC letter."],
-  ["Will moving coins between my own wallets count as selling?", "No. Add all your wallets and transfers between them are ignored."],
-  ["What about fees, failed transactions and rent?", "Network fees, priority fees, Jito tips and platform cuts are split out. Failed transactions keep only their fee as a cost. Token-account rent is a deposit you get back, not a gain."],
-  ["How do you price pump.fun trades?", "From the trade itself: the SOL or USDC you paid or received, at the SOL price for that minute, converted to pounds. No price list to go missing."],
-  ["Do you need my keys?", "Never. We only read public transaction history from your wallet addresses."],
-  ["I'm in the US.", "The US version, with Form 8949 exports, opens on 15 March 2027."],
-];
+function faqFor(loc: Locale): [string, string][] {
+  const uk = loc.tax === "uk";
+  return [
+    ["What do I get?", uk
+      ? "Your capital gains and losses for the tax year, an estimate of the tax you owe, and the figures for the capital gains pages (SA108) of your Self Assessment return, with every sale listed and explained for your records or your accountant."
+      : `Every gain and loss on your Solana memecoin trades for the year, in ${loc.currency}, with each sale listed and explained, ready for your tax return or your accountant.`],
+    ["Is this tax advice?", "No. Writeoff is software that does the maths and shows its working. Check your return with a qualified adviser."],
+    ["Which countries can use it?", "Anyone, anywhere. UK traders get full HMRC tax figures and US traders get IRS Form 8949 figures from 15 March 2027. Everywhere else you get every gain and loss in your own currency, ready for your tax return."],
+    ["Which tax years can I do?", uk ? "The 2025/26 UK tax year is included in every paid plan. Unlimited adds previous years, for replying to an HMRC letter." : "The current tax year is included in every paid plan. Unlimited adds previous years."],
+    ["Will moving coins between my own wallets count as selling?", "No. Add all your wallets and transfers between them are ignored."],
+    ["What about fees, failed transactions and rent?", "Network fees, priority fees, Jito tips and platform cuts are split out. Failed transactions keep only their fee as a cost. Token-account rent is a deposit you get back, not a gain."],
+    ["How do you price pump.fun trades?", `From the trade itself: the SOL or USDC you paid or received, at the SOL price for that minute, converted to ${loc.currency}. No price list to go missing.`],
+    ["Do you need my keys?", "Never. We only read public transaction history from your wallet addresses."],
+  ];
+}
 
 const KEYS = { S: "/app/start", P: "#pricing" };
 
@@ -69,7 +76,13 @@ function Card({ color, tag, body, art }: { color: string; tag: string; body: str
   );
 }
 
-const RULES: [string, string][] = [
+const RULES_ANY: [string, string][] = [
+  ["Priced at the minute", "The SOL or USDC that changed hands, at that minute's SOL price."],
+  ["Matched to its buys", "Each sale is matched with the buys it came from."],
+  ["Fees", "Network fees and tips are costs that lower your gain."],
+  ["Rent", "Token-account rent is a refundable deposit, not a gain."],
+];
+const RULES_UK: [string, string][] = [
   ["Same day", "Buys and sells of one token on the same day are matched first."],
   ["30 days", "Then a sell is matched with buys in the next 30 days."],
   ["Pool", "Anything left comes from your average cost for that token."],
@@ -85,16 +98,37 @@ const SOURCES: { name: string; logo: string; wordmark?: boolean; round?: boolean
   { name: "Bank of England", logo: "/logos/bank-of-england.png", round: true },
 ];
 
-export default function Landing() {
+export default async function Landing({ searchParams }: { searchParams: Promise<{ cc?: string }> }) {
+  const q = (await searchParams).cc;
+  const loc = localeFor(q ?? (await headers()).get("x-vercel-ip-country"));
+  const uk = loc.tax === "uk", us = loc.tax === "us";
+  const RULES = uk ? RULES_UK : RULES_ANY;
+  const FAQ = faqFor(loc);
+  const price = (p: (typeof PLANS)[number]) => (loc.priceIn === "gbp" ? `£${p.gbp}` : `$${p.usd}`);
+  const demoCur = { sym: loc.sym, rate: loc.demoRate, numLocale: loc.numLocale, tax: loc.tax, currency: loc.currency };
   return (
     <>
       <LandingKeys map={KEYS} />
       <a href="#pricing" className="relative block w-full overflow-hidden bg-[#253f30] px-4 py-2.5 no-underline">
         <div className="relative z-10 flex items-center justify-start gap-2 sm:justify-center">
-          <span className="shrink-0 rounded-full bg-lime-200 px-2 py-0.5 text-xs font-semibold text-[#253f30]">2025/26</span>
+          <span className="shrink-0 rounded-full bg-lime-200 px-2 py-0.5 text-xs font-semibold text-[#253f30]">{uk ? "2025/26" : us ? "2026" : "Free"}</span>
           <span className="min-w-0 truncate text-sm font-medium text-lime-200">
-            <span className="md:hidden"><b className="font-bold">Self Assessment:</b> due 31 January ⟶</span>
-            <span className="max-md:hidden"><b className="font-bold">Self Assessment:</b> your 2025/26 return is due 31 January 2027 ⟶</span>
+            {uk ? (
+              <>
+                <span className="md:hidden"><b className="font-bold">Self Assessment:</b> due 31 January ⟶</span>
+                <span className="max-md:hidden"><b className="font-bold">Self Assessment:</b> your 2025/26 return is due 31 January 2027 ⟶</span>
+              </>
+            ) : us ? (
+              <>
+                <span className="md:hidden"><b className="font-bold">Tax Day:</b> 15 April ⟶</span>
+                <span className="max-md:hidden"><b className="font-bold">Tax Day:</b> your 2026 return is due 15 April 2027 ⟶</span>
+              </>
+            ) : (
+              <>
+                <span className="md:hidden"><b className="font-bold">Free preview:</b> no sign-up ⟶</span>
+                <span className="max-md:hidden"><b className="font-bold">Free preview:</b> see your memecoin gains and losses in {loc.currency}, no sign-up ⟶</span>
+              </>
+            )}
           </span>
         </div>
       </a>
@@ -127,7 +161,7 @@ export default function Landing() {
               <div className="grid border border-white/30 lg:grid-cols-2">
                 <div className="px-12 py-10 max-sm:px-6 max-sm:py-8">
                   <span className="inline-flex items-center gap-2 rounded-lg border border-white/30 py-1 pl-3 pr-3 font-mono text-sm text-stone-200">
-                    crypto tax · solana · uk
+                    memecoin tax software
                   </span>
                   <h1 className="mt-6 max-w-[16ch] font-mono text-[clamp(1.75rem,1.5rem+3vw,3.125rem)] font-[350] leading-none tracking-tighter text-white">
                     Memecoin tax,
@@ -135,8 +169,22 @@ export default function Landing() {
                     worked out.
                   </h1>
                   <p className="mt-6 max-w-[38ch] text-balance text-xl leading-tight text-stone-200">
-                    Paste your Solana wallets. Writeoff works out your capital gains under HMRC rules and gives you the figures for your Self Assessment return. One flat price, however many swaps.
+                    {loc.tax === "pnl"
+                      ? "Writeoff calculates the gains and losses on your Solana memecoin trades for your tax return. Every swap, one flat price."
+                      : "Writeoff calculates the tax on your Solana memecoin trades. Every swap, one flat price."}
                   </p>
+                  <ul className="mt-5 space-y-2 text-[15px] text-stone-200">
+                    {[
+                      uk ? "HMRC Self Assessment (SA108)" : us ? "IRS Form 8949 & Schedule D, from 15 March" : `Every gain and loss in ${loc.currency}`,
+                      "pump.fun, Axiom, Photon & any Solana wallet",
+                      "Available worldwide",
+                    ].map((b) => (
+                      <li key={b} className="flex items-center gap-2.5">
+                        <Check className="size-4 shrink-0 text-[#a7e68f]" strokeWidth={2.5} aria-hidden />
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
                   <div className="mt-6 flex flex-wrap items-center gap-4">
                     <Link href="/app/start" className="lc-btn lc-btn-light">Paste your wallets <K k="S" /></Link>
                     <a href="#pricing" className="lc-btn lc-btn-outline-light">Pricing <K k="P" /></a>
@@ -145,6 +193,19 @@ export default function Landing() {
                 </div>
                 <HeroTiles />
               </div>
+            </div>
+          </section>
+
+          {/* Worldwide strip: the visitor's country first, highlighted */}
+          <section className="border-b border-(--lc-line)">
+            <div className="lc-cell flex flex-wrap items-center justify-center gap-2 py-6">
+              <span className="mr-2 font-mono text-sm font-medium text-(--lc-muted)">For memecoin traders in</span>
+              {[loc.cc, ...STRIP.filter((c) => c !== loc.cc)].filter((c) => LOCALES[c]).slice(0, 6).map((c) => (
+                <span key={c} className={`rounded-md border px-2.5 py-1 font-mono text-xs ${c === loc.cc ? "border-[#a7e68f]/50 text-[#a7e68f]" : "border-(--lc-line) text-(--lc-subtle)"}`}>
+                  {LOCALES[c]!.country} · {LOCALES[c]!.currency}
+                </span>
+              ))}
+              <span className="font-mono text-xs text-(--lc-muted)">and everywhere else</span>
             </div>
           </section>
 
@@ -186,11 +247,11 @@ export default function Landing() {
               <AppDemo kind="paste" />
             </Feature>
           </div>
-          <Feature n="02" title="We work out every gain and loss" lead="Each trade is priced in pounds at the minute it happened and matched under HMRC's rules. Fees count as costs and lower your gain.">
-            <AppDemo kind="trades" />
+          <Feature n="02" title="We work out every gain and loss" lead={uk ? "Each trade is priced in pounds at the minute it happened and matched under HMRC's rules. Fees count as costs and lower your gain." : `Each trade is priced in ${loc.currency} at the minute it happened and matched with the buys it came from. Fees count as costs and lower your gain.`}>
+            <AppDemo kind="trades" cur={demoCur} />
           </Feature>
-          <Feature n="03" title="Get your tax figures" lead="Answer any questions in one click. Then download the figures for your Self Assessment return and a full report for your accountant.">
-            <AppDemo kind="fix" />
+          <Feature n="03" title="Get your tax figures" lead={uk ? "Answer any questions in one click. Then download the figures for your Self Assessment return and a full report for your accountant." : us ? "Answer any questions in one click. Then download your Form 8949 figures and a full report for your accountant." : "Answer any questions in one click. Then download every gain and loss for your tax return, with a full report for your accountant."}>
+            <AppDemo kind="fix" cur={demoCur} />
           </Feature>
 
           {/* 04: the rules, dark split panel */}
@@ -202,10 +263,10 @@ export default function Landing() {
                     <span className="font-mono text-[clamp(1.5rem,1.3rem+2.4vw,2.625rem)] font-[350] leading-[1.05] tracking-tighter text-stone-500">04</span>
                     <div>
                       <h2 className="max-w-[18ch] font-mono text-[clamp(1.5rem,1.3rem+2.4vw,2.625rem)] font-[350] leading-[1.05] tracking-tighter text-white">
-                        HMRC&apos;s rules, <span className="text-[#a7e68f]">trade by trade</span>
+                        {uk ? <>HMRC&apos;s rules, <span className="text-[#a7e68f]">trade by trade</span></> : <>Every sale, <span className="text-[#a7e68f]">shown working</span></>}
                       </h2>
                       <p className="mt-6 max-w-[38ch] text-balance text-xl leading-tight text-stone-400">
-                        In the UK, crypto is taxed like shares. Each sale is matched with buys on the same day, then the next 30 days, then your average cost. Open any row to see how.
+                        {uk ? "In the UK, crypto is taxed like shares. Each sale is matched with buys on the same day, then the next 30 days, then your average cost. Open any row to see how." : `Each sale is matched with the buys it came from and priced in ${loc.currency} at that minute. Open any row to see how.`}
                       </p>
                     </div>
                   </div>
@@ -227,7 +288,7 @@ export default function Landing() {
                         <p className="pl-[3ch] text-stone-500">{d}</p>
                       </div>
                     ))}
-                    <p className="text-stone-300"><span className="text-[#a7e68f]">✓</span> gain worked out in pounds, rule shown on the row</p>
+                    <p className="text-stone-300"><span className="text-[#a7e68f]">✓</span> gain worked out in {uk ? "pounds" : loc.currency}, rule shown on the row</p>
                   </div>
                 </div>
               </div>
@@ -241,7 +302,7 @@ export default function Landing() {
             </div>
             <div className="lc-fill grid grid-cols-3 gap-2 max-lg:grid-cols-2 max-sm:grid-cols-1">
               <Card color="#01B39F" tag="Fix-it queue" body="Anything we can't decide on our own becomes one plain question, with the evidence and a Solscan link." art="radial" />
-              <Card color="#A97DE7" tag="Accountant pack" body="The SA108 figures, every disposal and how each was matched, ready to hand to whoever files your return." art="lines" />
+              <Card color="#A97DE7" tag="Accountant pack" body={uk ? "The SA108 figures, every disposal and how each was matched, ready to hand to whoever files your return." : "Every disposal and how each was matched, ready to hand to whoever files your return."} art="lines" />
               <Card color="#4AB35A" tag="All your wallets" body="Add every wallet you trade from. Transfers between them are ignored, so moving coins is never a sale." art="orbits" />
             </div>
           </section>
@@ -326,7 +387,7 @@ export default function Landing() {
                   <FileText className="hiw-icon text-white" strokeWidth={1.2} aria-hidden />
                   <div className="hiw-label">
                     <div className="hiw-name">Report</div>
-                    <div className="hiw-desc">SA108 figures and every disposal</div>
+                    <div className="hiw-desc">{uk ? "SA108 figures and every disposal" : "Every gain, loss and disposal"}</div>
                   </div>
                 </div>
               </div>
@@ -341,7 +402,7 @@ export default function Landing() {
                 <tbody className="divide-y divide-(--lc-line)">
                   <tr>
                     <td className="px-5 py-4 font-semibold text-(--lc-main)">Writeoff Standard</td>
-                    <td className="px-5 py-4 font-mono text-[#a7e68f]">£29</td>
+                    <td className="px-5 py-4 font-mono text-[#a7e68f]">{price(PLANS[0]!)}</td>
                     <td className="px-5 py-4 text-(--lc-muted) max-sm:hidden">Flat, up to 10,000 swaps</td>
                   </tr>
                   <tr>
@@ -387,7 +448,7 @@ export default function Landing() {
                       </span>
                       {p.id === "trencher" ? <span className="font-mono text-xs text-[#a7e68f]">most traders</span> : null}
                     </div>
-                    <p className="mt-6 font-mono text-[42px] font-[350] leading-none tracking-tighter text-white">£{p.gbp}</p>
+                    <p className="mt-6 font-mono text-[42px] font-[350] leading-none tracking-tighter text-white">{price(p)}</p>
                     <p className="mt-2 text-sm text-stone-400">{p.limitLabel}</p>
                     <ul className="mt-6 space-y-2 border-t border-white/15 pt-5 text-sm text-stone-300">
                       {p.includes.map((i) => <li key={i}>{i}</li>)}

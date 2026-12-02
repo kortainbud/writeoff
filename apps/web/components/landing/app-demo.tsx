@@ -12,6 +12,15 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 const ease = (e: number) => (e < 0.5 ? 4 * e * e * e : 1 - (-2 * e + 2) ** 3 / 2);
 const SEL = "#2d55c9";
+/** Currency for the invented demo figures (rescaled from the authored GBP values). */
+export type DemoCur = { sym: string; rate: number; numLocale: string; tax: "uk" | "us" | "pnl"; currency: string };
+const GBP: DemoCur = { sym: "£", rate: 1, numLocale: "en-GB", tax: "uk", currency: "GBP" };
+function money(gbp: number, c: DemoCur, signed = false) {
+  const v = gbp * c.rate;
+  const dp = Math.abs(v) >= 1000 ? 0 : 2;
+  const s = `${c.sym}${Math.abs(v).toLocaleString(c.numLocale, { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
+  return signed ? (v < 0 ? `−${s}` : `+${s}`) : s;
+}
 /** Playback speed of the scripted demos (1 = as authored). */
 const SPEED = 1.6;
 
@@ -264,27 +273,26 @@ function PasteDemo(t: number) {
 }
 
 /* ---------------- 02 · Read every trade ---------------- */
-const TRADES: [string, string, string, boolean][] = [
-  ["SELL", "GLORP", "+£36.56", true],
+const TRADES: [string, string, number | string, boolean][] = [
+  ["SELL", "GLORP", 36.56, true],
   ["BUY", "MOONCAT", "−0.85 SOL", false],
-  ["SELL", "DUSTY", "−£12.40", false],
-  ["SELL", "ZAPZAP", "+£8.02", true],
+  ["SELL", "DUSTY", -12.4, false],
+  ["SELL", "ZAPZAP", 8.02, true],
   ["BUY", "GLORP", "−1.20 SOL", false],
-  ["SELL", "WEN", "+£102.15", true],
+  ["SELL", "WEN", 102.15, true],
   ["BUY", "DUSTY", "−0.40 SOL", false],
 ];
 const TIMES = ["14 Nov 10:42:07", "14 Nov 10:39:51", "14 Nov 09:58:02", "13 Nov 22:14:40", "13 Nov 21:03:18", "13 Nov 18:47:29", "12 Nov 16:20:11"];
-function TradesDemo(t: number) {
+function TradesDemo(t: number, c: DemoCur = GBP) {
   const D = 14000;
   const shown = Math.min(TRADES.length, Math.floor(seg(t, 200, 3800) * TRADES.length + 0.0001));
   const rows = TRADES.slice(TRADES.length - shown).map((r, i) => ({ r, i: TRADES.length - shown + i }));
   const selected = t >= 5600 ? 0 : -1;
   const read = Math.round(seg(t, 0, 4200) * 1311);
-  const rules: [string, string, string][] = [
-    ["Same day", "400,000", "£8.20"],
-    ["30 days", "0", "£0.00"],
-    ["Pool", "800,000", "£16.44"],
-  ];
+  const rules: [string, string, string][] =
+    c.tax === "uk"
+      ? [["Same day", "400,000", money(8.2, c)], ["30 days", "0", money(0, c)], ["Pool", "800,000", money(16.44, c)]]
+      : [["Buy 12 Nov", "400,000", money(8.2, c)], ["Buy 13 Nov", "800,000", money(16.44, c)]];
   return (
     <Window t={t} duration={D}>
       <Sidebar active="Trades" />
@@ -310,7 +318,7 @@ function TradesDemo(t: number) {
                 >
                   <div className="flex justify-between text-[15px]">
                     <span className="text-white/90">{side} <span className="text-white/60">{tok}</span></span>
-                    <span className="font-mono" style={{ color: side === "BUY" ? "rgba(255,255,255,.55)" : gain ? "#05df72" : "#ff6568" }}>{amt}</span>
+                    <span className="font-mono" style={{ color: side === "BUY" ? "rgba(255,255,255,.55)" : gain ? "#05df72" : "#ff6568" }}>{typeof amt === "number" ? money(amt, c, true) : amt}</span>
                   </div>
                   <p className="mt-1 font-mono text-[12.5px]" style={{ color: isSel ? "rgba(255,255,255,.7)" : "rgba(255,255,255,.35)" }}>{TIMES[i]}</p>
                   <span className="absolute right-0 top-2 h-[calc(100%-16px)] w-[2px] rounded-full" style={{ background: side === "BUY" ? "#57534d" : gain ? "#05df72" : "#ff6568" }} />
@@ -343,7 +351,7 @@ function TradesDemo(t: number) {
                 ))}
               </div>
               <div className="mt-6 grid grid-cols-3 gap-3" style={{ opacity: seg(t, 8200, 8600) }}>
-                {[["Proceeds", "£61.20", "#f5f5f4"], ["Cost", "£24.64", "#f5f5f4"], ["Gain", "+£36.56", "#05df72"]].map(([l, v, c]) => (
+                {[["Proceeds", money(61.2, c), "#f5f5f4"], ["Cost", money(24.64, c), "#f5f5f4"], ["Gain", money(36.56, c, true), "#05df72"]].map(([l, v, c]) => (
                   <div key={l} className="rounded-xl border border-white/10 px-4 py-3">
                     <p className="font-mono text-[12px] uppercase tracking-[.06em] text-white/40">{l}</p>
                     <p className="mt-1 font-mono text-[24px]" style={{ color: c }}>{v}</p>
@@ -364,12 +372,12 @@ const QS: [string, string, string[]][] = [
   ["Where did this 40 SOL come from?", "Received from 9xQe…T4mB · 3 Nov 18:20", ["Another wallet of mine", "Bought on an exchange", "Payment or income", "An airdrop or gift"]],
   ["Is this token spam?", "212,000 FREEGIFT arrived unasked · 5 Nov 02:11", ["Yes, hide it", "No, it's real", "Not sure", "Skip for now"]],
 ];
-function FixDemo(t: number) {
+function FixDemo(t: number, c: DemoCur = GBP) {
   const D = 12500;
   const q = t < 3300 ? 0 : t < 6300 ? 1 : 2;
   const left = q === 0 ? 2 : q === 1 ? 1 : 0;
   const picks: [number, number][] = [[2600, 0], [5600, 0]];
-  const owe = Math.round(ease(seg(t, 6600, 7800)) * 1284);
+  const owe = ease(seg(t, 6600, 7800)) * 1284;
   const file = t >= 9300;
   return (
     <Window t={t} duration={D}>
@@ -403,9 +411,9 @@ function FixDemo(t: number) {
           </div>
         ) : (
           <div style={{ opacity: seg(t, 6300, 6700) }}>
-            <p className="font-mono text-[14px] uppercase tracking-[.06em] text-white/45">Tax year 2025/26 · UK</p>
+            <p className="font-mono text-[14px] uppercase tracking-[.06em] text-white/45">{c.tax === "uk" ? "Tax year 2025/26 · UK" : c.tax === "us" ? "Tax year 2026 · US" : `2026 · ${c.currency}`}</p>
             <h3 className="mt-4 font-mono text-[56px] font-[350] leading-none tracking-tighter text-white">
-              You owe about <span className="text-[#a7e68f]">£{owe.toLocaleString("en-GB")}</span>
+              {c.tax === "pnl" ? "Net gain" : "You owe about"} <span className="text-[#a7e68f]">{money(Math.round(owe), c).replace(/\.00$/, "")}</span>
             </h3>
             <p className="mt-5 text-[18px] text-white/55">All questions answered. The figures are final.</p>
             <div className="mt-8 flex items-center gap-4">
@@ -431,8 +439,8 @@ function FixDemo(t: number) {
   );
 }
 
-export function AppDemo({ kind }: { kind: "paste" | "trades" | "fix" }) {
+export function AppDemo({ kind, cur = GBP }: { kind: "paste" | "trades" | "fix"; cur?: DemoCur }) {
   if (kind === "paste") return <Shell duration={11000} still={10000} render={PasteDemo} label="Demo: three wallet addresses pasted in, then the import starts" />;
-  if (kind === "trades") return <Shell duration={14000} still={9000} render={TradesDemo} label="Demo: trades stream in and one sale opens to show how it was matched" />;
-  return <Shell duration={12500} still={10000} render={FixDemo} label="Demo: two Fix-it questions answered, then the report is downloaded" />;
+  if (kind === "trades") return <Shell duration={14000} still={9000} render={(t) => TradesDemo(t, cur)} label="Demo: trades stream in and one sale opens to show how it was matched" />;
+  return <Shell duration={12500} still={10000} render={(t) => FixDemo(t, cur)} label="Demo: two Fix-it questions answered, then the report is downloaded" />;
 }
