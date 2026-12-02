@@ -170,7 +170,7 @@ export function SquaresCell() {
       c.width = Math.round(W * dpr);
       c.height = Math.round(H * dpr);
       size = H / 4;
-      cols = Math.ceil(W / size);
+      cols = Math.max(1, Math.floor(W / size));
       seed();
     });
     ro.observe(c);
