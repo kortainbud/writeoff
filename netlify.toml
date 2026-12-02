@@ -1,8 +1,0 @@
-# Netlify: build the Next.js web app (apps/web) from the pnpm monorepo root.
-# Netlify's Next.js runtime (@netlify/plugin-nextjs) is applied automatically.
-[build]
-  command = "pnpm install --frozen-lockfile && pnpm --filter @writeoff/web build"
-  publish = "apps/web/.next"
-
-[build.environment]
-  NODE_VERSION = "24"
