@@ -648,6 +648,8 @@ The **engine is a pure TypeScript package** (`packages/engine`) with no I/O. The
 
 ### 6.7 Cost model (per heavy user, 25k swaps)
 
+**2 Dec 2026 recheck and plan change (founder decision):** Helius pricing unchanged (10 credits per 100 full transactions; Developer $49/mo for 10M credits). At ~2.4 transactions per swap, 10,000 swaps ≈ 2,400 credits ≈ $0.012 and 50,000 swaps ≈ $0.06 at overage rates; the $49 plan's credits cover ~4,000 imports of 10,000 swaps a month. Card fees, not data, are the largest per-sale cost. Plan limits are therefore a pricing choice: **Standard £29 up to 10,000 swaps, Trencher £59 up to 50,000, Unlimited £99** (was 3,000 / 25,000).
+
 [ESTIMATE] A 25k-swap trader ≈ 60k transactions including failed ones (18%), transfers, account closes and bot noise. Full fetch = 60,000 / 100 × 10 = **6,000 credits ≈ $0.03** at overage rates. Raw storage ≈ 60k × ~1.2 KB gzipped ≈ **72 MB ≈ $0.002/month**. Postgres ≈ 60k events × ~1 KB with indexes ≈ 60 MB. Total data cost is far below $1. Watch-items: bots with 500k+ transactions and repeated full re-imports, so re-imports are always incremental.
 
 **Verified 26 Nov:** `filters.tokenAccounts: "balanceChanged"` returns transactions that reference the wallet *or* change the balance of a token account it owns, so incoming SPL transfers are included in one query. Requests must set `maxSupportedTransactionVersion: 1` (version 1 transactions are live; without it Helius returns error -32015) and `transactionDetails: "full"`. Pagination uses `paginationToken` (`slot:position`); `sortOrder: "asc"` gives chronological replay. A sample of 200 real transactions matched the engine's input shape: balance arrays align with static + loaded keys, and lamports are conserved (Σ deltas = −fee) in all 200.

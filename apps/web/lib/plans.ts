@@ -1,6 +1,8 @@
 /**
  * Plans from the founder brief (§3, PAY-001). One price per tax year; the cheapest plan that
  * covers the year's swap count is recommended. US prices shown for reference only until 15 Mar.
+ * Limits raised 2 Dec 2026 (founder decision): Standard 10,000, Trencher 50,000. Data cost stays under $0.06
+ * per user at 50,000 swaps (BLUEPRINT §6.7).
  */
 export interface Plan {
   id: "free" | "standard" | "trencher" | "unlimited";
@@ -14,8 +16,8 @@ export interface Plan {
 
 export const PLANS: Plan[] = [
   { id: "free", name: "Free", gbp: 0, usd: 0, limit: null, limitLabel: "No limit (preview)", includes: ["All wallets", "PnL and tax estimate", "Fix-it queue"] },
-  { id: "standard", name: "Standard", gbp: 29, usd: 39, limit: 3000, limitLabel: "Up to 3,000 swaps", includes: ["Full report", "HMRC or IRS exports"] },
-  { id: "trencher", name: "Trencher", gbp: 59, usd: 79, limit: 25000, limitLabel: "Up to 25,000 swaps", includes: ["Everything in Standard", "Accountant pack and share link"] },
+  { id: "standard", name: "Standard", gbp: 29, usd: 39, limit: 10000, limitLabel: "Up to 10,000 swaps", includes: ["Full report", "HMRC or IRS exports"] },
+  { id: "trencher", name: "Trencher", gbp: 59, usd: 79, limit: 50000, limitLabel: "Up to 50,000 swaps", includes: ["Everything in Standard", "Accountant pack and share link"] },
   { id: "unlimited", name: "Unlimited", gbp: 99, usd: 129, limit: null, limitLabel: "No limit", includes: ["Everything in Trencher", "Previous years", "Priority support"] },
 ];
 

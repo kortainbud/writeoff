@@ -9,8 +9,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const cascadia = Cascadia_Mono({ subsets: ["latin"], variable: "--font-cascadia", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Writeoff: Solana memecoin tax, one price", template: "%s · Writeoff" },
-  description: "Paste your wallets, get your tax report. Any number of swaps, one price.",
+  title: { default: "Writeoff: Solana memecoin tax calculator", template: "%s · Writeoff" },
+  description: "Work out the tax on your Solana memecoin trades. Paste your wallets, see what you owe under HMRC rules, and get the figures for your Self Assessment return. One price per tax year.",
   robots: { index: false, follow: false },
 };
 

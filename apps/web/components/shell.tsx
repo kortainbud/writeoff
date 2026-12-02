@@ -5,7 +5,7 @@ import { ChevronDown, FileText, LayoutGrid, ListChecks, Menu, Coins, Settings, R
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Address, KeyChip, cx } from "@/components/ui";
+import { Address, KeyChip, Tip, cx } from "@/components/ui";
 import { useMe, useSummary, useYearParam } from "@/lib/client/hooks";
 import { yearLabel } from "@/lib/format";
 
@@ -48,7 +48,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
       const k = e.key.toLowerCase();
-      if (k === "d" && !pathname.startsWith("/app/report")) router.push(href("/app/report"));
+      if (k === "d") {
+        if (pathname.startsWith("/app/report")) document.getElementById("downloads")?.scrollIntoView({ behavior: "smooth" });
+        else router.push(href("/app/report"));
+      }
       else if (k === "f" && !pathname.startsWith("/app/fix")) router.push(href("/app/fix"));
     };
     window.addEventListener("keydown", onKey);
@@ -67,7 +70,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Mark className="-mt-0.5 h-6 w-6" />
               Writeoff
             </div>
-            <p className="font-mono text-xs text-stone-500">Software, not tax advice. Check your return with a qualified adviser.</p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-(--lc-muted)">
+              <Link href="/legal/privacy" className="hover:text-(--lc-main)">Privacy</Link>
+              <Link href="/legal/cookies" className="hover:text-(--lc-main)">Cookies</Link>
+              <Link href="/legal/terms" className="hover:text-(--lc-main)">Terms</Link>
+              <Link href="/legal/not-tax-advice" className="hover:text-(--lc-main)">Not tax advice</Link>
+            </div>
+            <p className="basis-full font-mono text-xs text-stone-500">Software, not tax advice. Check your return with a qualified adviser.</p>
           </div>
         </footer>
       </div>
@@ -85,7 +94,8 @@ export function Mark({ className = "h-8 w-8" }: { className?: string }) {
 function TopNav({ fixCount }: { fixCount: number }) {
   const href = useAppHref();
   const pathname = usePathname();
-  const showDownload = !pathname.startsWith("/app/report") && !pathname.startsWith("/app/checkout");
+  // Always shown, same place on every page. On the report page it jumps to the downloads card instead of reloading.
+  const onReport = pathname.startsWith("/app/report");
   return (
     <nav className="lc-nav px-4 backdrop-blur-xl" aria-label="Main">
       <div className="flex items-center justify-between py-3 text-sm [&_a]:no-underline">
@@ -110,11 +120,9 @@ function TopNav({ fixCount }: { fixCount: number }) {
               );
             })}
           </div>
-          {showDownload ? (
-            <Link href={href("/app/report")} className="lc-btn lc-btn-dark px-4 py-2 text-sm max-sm:px-3">
-              Download report <KeyChip>D</KeyChip>
-            </Link>
-          ) : null}
+          <Link href={onReport ? "#downloads" : href("/app/report")} className="lc-btn lc-btn-dark px-4 py-2 text-sm max-sm:px-3">
+            Download report <KeyChip>D</KeyChip>
+          </Link>
         </div>
       </div>
     </nav>
@@ -123,13 +131,16 @@ function TopNav({ fixCount }: { fixCount: number }) {
 
 /** What the figures cover: tax year, wallets, rules. Mono row under the nav, like the reference's logo strip caption. */
 function ContextBar() {
+  const href = useAppHref();
   return (
     <div className="lc-cell no-scrollbar flex h-12 items-center gap-2 overflow-x-auto whitespace-nowrap font-mono text-[13px]">
       <YearSwitcher />
       <span className="text-stone-600" aria-hidden>/</span>
       <WalletsMenu />
       <span className="hidden text-stone-600 sm:inline" aria-hidden>/</span>
-      <span className="hidden font-medium text-(--lc-muted) sm:inline" title="Tax rules applied">UK rules</span>
+      <Tip content="Your figures use HMRC's rules for cryptoassets: same day, 30 days, then pooled cost. Change country in Settings.">
+        <Link href={href("/app/settings")} className="hidden rounded px-1 font-medium text-(--lc-muted) hover:text-(--lc-main) sm:inline">UK tax rules</Link>
+      </Tip>
     </div>
   );
 }

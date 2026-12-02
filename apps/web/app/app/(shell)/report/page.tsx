@@ -67,7 +67,7 @@ export default function Report() {
         </Panel>
 
         <div className="flex flex-col gap-2">
-          <section className="lc-scheme-light relative overflow-hidden rounded-xl bg-[#0b1d0b] p-8 max-sm:p-6">
+          <section id="downloads" className="lc-scheme-light relative scroll-mt-24 overflow-hidden rounded-xl bg-[#0b1d0b] p-8 max-sm:p-6">
             <h2 className="lc-h4 text-white">
               Downloads. <span className="text-stone-400">PDF report and CSV exports for {yearLabel(year)}.</span>
             </h2>

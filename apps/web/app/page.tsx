@@ -13,6 +13,7 @@ import { PLANS } from "@/lib/plans";
 // Copy, figures and art are Writeoff's own.
 
 const FAQ: [string, string][] = [
+  ["What do I get?", "Your capital gains and losses for the tax year, an estimate of the tax you owe, and the figures for the capital gains pages (SA108) of your Self Assessment return, with every sale listed and explained for your records or your accountant."],
   ["Is this tax advice?", "No. Writeoff is software that does the maths and shows its working. Check your return with a qualified adviser."],
   ["Which tax years can I do?", "The 2025/26 UK tax year is included in every paid plan. Unlimited adds previous years, for replying to an HMRC letter."],
   ["Will moving coins between my own wallets count as selling?", "No. Add all your wallets and transfers between them are ignored."],
@@ -126,21 +127,21 @@ export default function Landing() {
               <div className="grid border border-white/30 lg:grid-cols-2">
                 <div className="px-12 py-10 max-sm:px-6 max-sm:py-8">
                   <span className="inline-flex items-center gap-2 rounded-lg border border-white/30 py-1 pl-3 pr-3 font-mono text-sm text-stone-200">
-                    solana · pump.fun · uk
+                    crypto tax · solana · uk
                   </span>
                   <h1 className="mt-6 max-w-[16ch] font-mono text-[clamp(1.75rem,1.5rem+3vw,3.125rem)] font-[350] leading-none tracking-tighter text-white">
-                    Any number of swaps.
+                    Memecoin tax,
                     <br />
-                    One price.
+                    worked out.
                   </h1>
                   <p className="mt-6 max-w-[38ch] text-balance text-xl leading-tight text-stone-200">
-                    Paste your Solana wallets and see what you owe. Every pump.fun trade priced automatically, from the trade itself.
+                    Paste your Solana wallets. Writeoff works out your capital gains under HMRC rules and gives you the figures for your Self Assessment return. One flat price, however many swaps.
                   </p>
                   <div className="mt-6 flex flex-wrap items-center gap-4">
                     <Link href="/app/start" className="lc-btn lc-btn-light">Paste your wallets <K k="S" /></Link>
                     <a href="#pricing" className="lc-btn lc-btn-outline-light">Pricing <K k="P" /></a>
                   </div>
-                  <p className="mt-5 text-sm text-white/70">No sign-up for the preview. We never need your keys.</p>
+                  <p className="mt-5 text-sm text-white/70">See what you owe free, with no sign-up. We never need your keys.</p>
                 </div>
                 <HeroTiles />
               </div>
@@ -172,23 +173,23 @@ export default function Landing() {
             <div className="lc-fill lc-divide">
               <div className="flex items-start justify-between gap-10 px-16 py-20 max-md:flex-col max-sm:px-7 max-sm:py-12">
                 <p className="max-w-175 text-[22px] font-medium leading-8 text-(--lc-main)">
-                  Most tax tools price a memecoin from a list that never heard of it.{" "}
-                  <mark className="lc-mark -mx-[0.22em] px-[0.22em] py-[0.12em]">Writeoff prices every trade from the trade itself:</mark>{" "}
-                  the SOL or USDC that changed hands, at that minute&apos;s SOL price, in pounds.
+                  Most crypto tax tools price a memecoin from a list that never heard of it, then charge you per transaction.{" "}
+                  <mark className="lc-mark -mx-[0.22em] px-[0.22em] py-[0.12em]">Writeoff prices every trade from the trade itself</mark>{" "}
+                  and charges one price for the whole tax year.
                 </p>
               </div>
             </div>
           </section>
 
           <div id="how" className="scroll-mt-16">
-            <Feature n="01" title="Paste your wallets" lead="One per line, as many as you trade from. Add more any time; every figure includes all of them.">
+            <Feature n="01" title="Paste your wallets" lead="Every wallet you trade from, including bot wallets. Moving coins between your own wallets is not a sale, so it never adds tax.">
               <AppDemo kind="paste" />
             </Feature>
           </div>
-          <Feature n="02" title="Watch it read every trade" lead="Live counts as we read your history. Fees, rent and failed transactions are split out as we go.">
+          <Feature n="02" title="We work out every gain and loss" lead="Each trade is priced in pounds at the minute it happened and matched under HMRC's rules. Fees count as costs and lower your gain.">
             <AppDemo kind="trades" />
           </Feature>
-          <Feature n="03" title="Answer what's left, download" lead="Most people get zero questions. The rest are one click each, then your report is ready.">
+          <Feature n="03" title="Get your tax figures" lead="Answer any questions in one click. Then download the figures for your Self Assessment return and a full report for your accountant.">
             <AppDemo kind="fix" />
           </Feature>
 
@@ -201,10 +202,10 @@ export default function Landing() {
                     <span className="font-mono text-[clamp(1.5rem,1.3rem+2.4vw,2.625rem)] font-[350] leading-[1.05] tracking-tighter text-stone-500">04</span>
                     <div>
                       <h2 className="max-w-[18ch] font-mono text-[clamp(1.5rem,1.3rem+2.4vw,2.625rem)] font-[350] leading-[1.05] tracking-tighter text-white">
-                        Every figure shows <span className="text-[#a7e68f]">its working</span>
+                        HMRC&apos;s rules, <span className="text-[#a7e68f]">trade by trade</span>
                       </h2>
                       <p className="mt-6 max-w-[38ch] text-balance text-xl leading-tight text-stone-400">
-                        Each sale is matched under the UK share-matching rules, and you can open any row to see how.
+                        In the UK, crypto is taxed like shares. Each sale is matched with buys on the same day, then the next 30 days, then your average cost. Open any row to see how.
                       </p>
                     </div>
                   </div>
@@ -236,7 +237,7 @@ export default function Landing() {
           {/* Feature cards */}
           <section>
             <div className="lc-cell py-12 max-sm:py-10">
-              <h2 className="lc-h2">Not just a tax number</h2>
+              <h2 className="lc-h2">Everything your tax return needs</h2>
             </div>
             <div className="lc-fill grid grid-cols-3 gap-2 max-lg:grid-cols-2 max-sm:grid-cols-1">
               <Card color="#01B39F" tag="Fix-it queue" body="Anything we can't decide on our own becomes one plain question, with the evidence and a Solscan link." art="radial" />
@@ -334,14 +335,14 @@ export default function Landing() {
 
           {/* Price comparison (GRW-003: verified prices only, dated and sourced) */}
           <section className="lc-cell py-10 max-sm:py-8">
-            <p className="mx-auto max-w-[60ch] text-center text-base text-(--lc-muted)">What 10,000 swaps a year costs:</p>
+            <p className="mx-auto max-w-[60ch] text-center text-base text-(--lc-muted)">What a tax report for 10,000 swaps costs:</p>
             <div className="mx-auto mt-6 max-w-[760px] overflow-hidden rounded-xl border border-(--lc-line)">
               <table className="w-full text-left text-[15px]">
                 <tbody className="divide-y divide-(--lc-line)">
                   <tr>
-                    <td className="px-5 py-4 font-semibold text-(--lc-main)">Writeoff Trencher</td>
-                    <td className="px-5 py-4 font-mono text-[#a7e68f]">£59</td>
-                    <td className="px-5 py-4 text-(--lc-muted) max-sm:hidden">Flat, up to 25,000 swaps</td>
+                    <td className="px-5 py-4 font-semibold text-(--lc-main)">Writeoff Standard</td>
+                    <td className="px-5 py-4 font-mono text-[#a7e68f]">£29</td>
+                    <td className="px-5 py-4 text-(--lc-muted) max-sm:hidden">Flat, up to 10,000 swaps</td>
                   </tr>
                   <tr>
                     <td className="px-5 py-4 text-(--lc-main)">Recap Pro</td>
@@ -368,7 +369,7 @@ export default function Landing() {
             <div className="lc-scheme-light overflow-hidden rounded-xl bg-neutral-900 px-16 py-16 max-sm:px-6 max-sm:py-6">
               <div className="flex items-start justify-between gap-20 max-md:flex-col max-md:gap-8">
                 <h2 className="lc-h4 text-pretty">
-                  <span className="text-white">One price per tax year.</span>{" "}
+                  <span className="text-white">One price per tax year, however many swaps.</span>{" "}
                   <span className="text-stone-400">Pay by card, or in USDC or SOL with no card fees. We pick the plan from your swap count.</span>
                 </h2>
                 <div className="flex shrink-0 flex-col items-end gap-3 max-md:items-start">
@@ -423,8 +424,8 @@ export default function Landing() {
               <PixelField className="pointer-events-none absolute inset-x-0 bottom-0 h-full w-full" cols={240} rows={60} cell={5} peak={0.78} seed={7} color="#a7e68f" />
               <div className="relative z-10 max-w-2xl">
                 <h2 className="lc-h4 text-white">
-                  See your number before you pay anything.{" "}
-                  <span className="text-stone-400">Paste a wallet; the preview needs no sign-up.</span>
+                  See what you owe before you pay anything.{" "}
+                  <span className="text-stone-400">Paste a wallet and get your tax estimate free, with no sign-up.</span>
                 </h2>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   <Link href="/app/start" className="lc-btn lc-btn-green">Paste your wallets <K k="S" /></Link>
@@ -442,12 +443,13 @@ export default function Landing() {
                   <BrandMark className="-mt-0.5 mr-1 h-6 w-6" />
                   Writeoff
                 </div>
-                <p className="max-w-[26ch] text-sm leading-5 text-(--lc-muted)">Solana memecoin tax, worked out from the trades themselves.</p>
+                <p className="max-w-[26ch] text-sm leading-5 text-(--lc-muted)">Crypto tax for Solana memecoin traders, worked out from the trades themselves.</p>
               </div>
               <div className="w-full max-w-[42rem] columns-2 gap-x-8 md:columns-3">
                 {[
                   ["Product", [["Start free", "/app/start"], ["Pricing", "#pricing"], ["Dashboard", "/app"]]],
                   ["Help", [["How it works", "#how"], ["FAQ", "#faq"]]],
+                  ["Legal", [["Privacy", "/legal/privacy"], ["Cookies", "/legal/cookies"], ["Terms", "/legal/terms"], ["Not tax advice", "/legal/not-tax-advice"]]],
                 ].map(([h, links]) => (
                   <div key={h as string} className="mb-8 flex break-inside-avoid flex-col gap-3">
                     <div className="text-sm font-medium text-(--lc-main)">{h as string}</div>

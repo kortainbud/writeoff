@@ -13,6 +13,7 @@ const GREEN = { hex: "#ADEDA5", rgb: [173, 237, 165] as RGB };
 const PURPLE = { hex: "#9D8FE6", rgb: [157, 143, 230] as RGB };
 const ORANGE = { hex: "#FF9857", rgb: [255, 152, 87] as RGB };
 const CYAN = { hex: "#96E7FE", rgb: [150, 231, 254] as RGB };
+const YELLOW = { hex: "#F0ED92", rgb: [240, 237, 146] as RGB };
 const LW = 2.142857;
 const CSS = 112; // canvas css px; the 48-unit icon sits in the middle half
 const easeInOut = (e: number) => (e < 0.5 ? 4 * e * e * e : 1 - (-2 * e + 2) ** 3 / 2);
@@ -25,6 +26,8 @@ type IconDef = {
   draw: (ctx: CanvasRenderingContext2D, p: number, color: string, lw: number) => void;
 };
 
+// Pound sign: hook, stem curving into the base bar, and the crossbar.
+const POUND = "M31.5 13.5a7.5 7.5 0 0 0-14 3.5v12c0 4-1.5 7-4.5 9h22M12.5 26h13";
 const WALLET = "M10 14h24a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4h20v6M38 22h-8a5 5 0 0 0 0 10h8";
 
 const ICONS: Record<string, IconDef> = {
@@ -94,6 +97,24 @@ const ICONS: Record<string, IconDef> = {
           ctx.fill();
         }
       }
+    },
+  },
+  // Pound sign that writes itself, then gets its tick: the tax worked out.
+  pound: {
+    color: YELLOW,
+    idleMs: 1800,
+    draw(ctx, p, color, lw) {
+      const path = new Path2D(POUND);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.lineCap = ctx.lineJoin = "round";
+      if (p > 0 && p < 1) {
+        const L = 75;
+        const e = (1 - Math.cos(Math.PI * Math.min(1, p * 1.25))) / 2;
+        ctx.setLineDash([L * e, L]);
+      }
+      ctx.stroke(path);
+      ctx.setLineDash([]);
     },
   },
   // Report whose lines write in one by one.
@@ -236,7 +257,7 @@ export function HeroTiles() {
 
   useEffect(() => {
     const wide = () => matchMedia("(min-width: 1024px)").matches;
-    const start = wide() ? { coin: 0, wallet: 1, swap: 4, report: 7 } : { coin: 0, wallet: 1, swap: 3 };
+    const start = wide() ? { pound: 0, wallet: 1, swap: 4, report: 7 } : { pound: 0, wallet: 1, swap: 3 };
     const all = Object.fromEntries(Object.entries(start).map(([k, cell]) => [k, { cell, gen: 0 }]));
     waiting.current = KEYS.filter((k) => !(k in all));
     setPlace(all);

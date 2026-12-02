@@ -167,3 +167,20 @@
 .lc-input:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--lc-main) 12%,transparent);border-color:var(--color-stone-400)}
 .lc-input[aria-invalid=true]{border-color:#ff6568}
 }
+@layer components{
+/* Writeoff addition: long-form legal text. */
+.legal{color:var(--lc-subtle);font-size:16px;line-height:1.65}
+.legal h1{color:var(--lc-main);font-size:clamp(2rem, calc(1.6rem + 1.6vw), 2.75rem);font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.legal h2{color:var(--lc-main);font-size:20px;font-weight:600;letter-spacing:-.02em;margin-top:2.5rem}
+.legal h3{color:var(--lc-main);font-size:16px;font-weight:600;margin-top:1.5rem}
+.legal p,.legal ul,.legal table{margin-top:.9rem}
+.legal ul{list-style:disc;padding-left:1.25rem}
+.legal li{margin-top:.35rem}
+.legal a{color:var(--lc-main);text-decoration:underline;text-underline-offset:3px}
+.legal table{width:100%;border-collapse:collapse;font-size:14px}
+.legal th,.legal td{border-top:1px solid var(--lc-line);padding:.6rem .75rem .6rem 0;text-align:left;vertical-align:top}
+.legal th{color:var(--lc-main);font-weight:600}
+.legal .meta{font-family:var(--font-mono,monospace);font-size:12px;color:var(--color-stone-500);margin-top:.75rem}
+.legal .draft{margin-top:1.5rem;border:1px solid #ffd54155;background:#ffd5410f;color:#f5e6a8;border-radius:10px;padding:.75rem 1rem;font-size:14px}
+.legal .todo{background:#ffd54126;color:#ffe58a;padding:0 .25em;border-radius:3px}
+}

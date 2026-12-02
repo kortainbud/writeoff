@@ -38,7 +38,7 @@ export default function Settings() {
 
       <Group title="Account" body="How long we keep your data.">
         <p className="py-5 text-base text-(--lc-subtle)">
-          {me.isAnonymous ? "You're using the free preview. Your data is kept for 30 days after your last visit. Signing in with a wallet is coming before launch." : "Signed in."}
+          {me.isAnonymous ? "You're using the free preview, with no email or name. Your data stays until you delete it below. Signing in with a wallet is coming before launch." : "Signed in."}
         </p>
       </Group>
 
