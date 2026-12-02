@@ -31,17 +31,18 @@ export default function Report() {
   }
   const plan = recommendedPlan(f.swaps);
   const lossesAbs = f.lossesGbp?.replace("-", "") ?? null;
+  const pnl = s.mode === "pnl";
 
   return (
     <>
       <PageHead
-        eyebrow="Self Assessment · SA108"
-        title={<>Tax report, {yearLabel(year)}</>}
-        lead={<>Capital gains on cryptoassets, for your Self Assessment return. Due {ukDeadline(year)}.</>}
+        eyebrow={pnl ? `Gains and losses · ${s.currency ?? ""}` : "Self Assessment · SA108"}
+        title={<>{pnl ? "Gains and losses" : "Tax report"}, {yearLabel(year)}</>}
+        lead={pnl ? <>Every sale this year, matched with your oldest buys first. Use these figures for your tax return; they are not tax advice or a tax calculation for your country.</> : <>Capital gains on cryptoassets, for your Self Assessment return. Due {ukDeadline(year)}.</>}
       />
 
       <section className="lc-fill grid gap-2 lg:grid-cols-[1fr_400px]">
-        <Panel title="What goes on your return" mark="#ADEDA5" bodyClass="px-6 pb-6">
+        <Panel title={pnl ? "Your year in figures" : "What goes on your return"} mark="#ADEDA5" bodyClass="px-6 pb-6">
           <dl className="divide-y divide-white/8">
             {[
               { k: "Number of disposals", v: count(f.disposals), link: href("/app/trades", { kind: "sells" }) },
@@ -63,7 +64,7 @@ export default function Report() {
               <dd><Figure value={gbp0(f.netGbp, true)} tone="auto" className="font-mono text-[32px] font-[350] tracking-tighter" /></dd>
             </div>
           </dl>
-          <p className="mt-5 font-mono text-xs text-stone-500">Box numbers are added once our UK tax adviser has checked the mapping. Whole pounds, as HMRC asks.</p>
+          {pnl ? null : <p className="mt-5 font-mono text-xs text-stone-500">Box numbers are added once our UK tax adviser has checked the mapping. Whole pounds, as HMRC asks.</p>}
         </Panel>
 
         <div className="flex flex-col gap-2">
@@ -72,7 +73,7 @@ export default function Report() {
               Downloads. <span className="text-stone-400">PDF report and CSV exports for {yearLabel(year)}.</span>
             </h2>
             <p className="mt-4 text-sm text-stone-300">
-              Your {count(f.swaps)} swaps fit the <span className="text-white">{plan.name}</span> plan, £{plan.gbp} for the year.
+              Your {count(f.swaps)} swaps fit the <span className="text-white">{plan.name}</span> plan, {pnl ? `$${plan.usd}` : `£${plan.gbp}`} for the year.
             </p>
             <div className="mt-6 flex flex-col gap-2">
               <Link href={href("/app/checkout")} className="lc-btn lc-btn-green">

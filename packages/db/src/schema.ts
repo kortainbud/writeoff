@@ -49,7 +49,8 @@ const ownRows = (table: string, ops: "select" | "all") =>
 
 // ── Enums ────────────────────────────────────────────────────────────────────
 
-export const jurisdiction = pgEnum("jurisdiction", ["UK", "US"]);
+/** Rule set. INTL = gains-and-losses mode (FIFO, local currency, no tax forms) for every other country. */
+export const jurisdiction = pgEnum("jurisdiction", ["UK", "US", "INTL"]);
 export const walletSource = pgEnum("wallet_source", ["pasted", "siws", "suggestion"]);
 export const jobStatus = pgEnum("job_status", ["queued", "running", "stalled", "done", "failed", "cancelled"]);
 export const jobStage = pgEnum("job_stage", ["fetching", "reading", "pricing", "calculating", "done"]);
@@ -208,7 +209,11 @@ export const users = pgTable(
     id: uuid("id")
       .primaryKey()
       .references(() => authUsers.id, { onDelete: "cascade" }),
+    /** Rule set derived from countryCode: UK, US, or INTL for everywhere else. */
     country: jurisdiction("country"),
+    /** ISO 3166-1 alpha-2 country the user picked (e.g. GB, NG). */
+    countryCode: text("country_code"),
+    /** ISO 4217 currency for gains-and-losses mode (UK runs are always GBP). */
     displayCurrency: text("display_currency"),
     incomeBand: text("income_band"),
     usFilingStatus: text("us_filing_status"),
@@ -349,6 +354,8 @@ export const calcRuns = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     jurisdiction: jurisdiction("jurisdiction").notNull(),
+    /** Currency of every money column written by this run (the *_gbp columns hold this currency). */
+    currency: text("currency").notNull().default("GBP"),
     engineVersion: text("engine_version").notNull(),
     classifierVersion: text("classifier_version").notNull(),
     options: jsonb("options").notNull(),

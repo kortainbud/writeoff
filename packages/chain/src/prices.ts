@@ -1,4 +1,4 @@
-import { AppError } from "@writeoff/shared";
+import { AppError, Dec } from "@writeoff/shared";
 import type { RateLimiter } from "./rate-limiter";
 
 /**
@@ -88,4 +88,54 @@ export function parseBoeCsv(csv: string): DailyRate[] {
     out.push({ date: `${year}-${String(m + 1).padStart(2, "0")}-${day.padStart(2, "0")}`, usdPerGbp: rate.trim() });
   }
   return out;
+}
+
+export { ECB_CURRENCIES } from "@writeoff/shared";
+
+export interface UnitRate {
+  /** YYYY-MM-DD (ECB business day, CET) */
+  date: string;
+  /** US dollars per 1 unit of the currency, as a decimal string. */
+  usdPerUnit: string;
+}
+
+/**
+ * ECB euro reference rates (data-api.ecb.europa.eu, series EXR.D.<CUR>.EUR.SP00.A), converted to
+ * USD per 1 unit: (USD per EUR) ÷ (CUR per EUR). Decimal arithmetic only. Not for USD (always 1).
+ */
+export async function fetchEcbUsdPerUnit(currency: string, from: Date, to: Date, opts: FetchOpts): Promise<UnitRate[]> {
+  if (currency === "USD") throw new AppError("PRICE_GAP", "USD needs no FX rate");
+  const series = currency === "EUR" ? "USD" : `USD+${currency}`;
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const url = `https://data-api.ecb.europa.eu/service/data/EXR/D.${series}.EUR.SP00.A?startPeriod=${day(from)}&endPeriod=${day(to)}&format=csvdata`;
+  const f = opts.fetchImpl ?? fetch;
+  await opts.limiter.take();
+  const res = await f(url, { headers: { "user-agent": opts.userAgent ?? "Mozilla/5.0 writeoff/0.1" } });
+  if (res.status === 404) return []; // no observations in range
+  if (!res.ok) throw new AppError("PRICE_GAP", `ECB HTTP ${res.status}`);
+  return parseEcbCsv(await res.text(), currency);
+}
+
+export function parseEcbCsv(csv: string, currency: string): UnitRate[] {
+  const lines = csv.trim().split(/\r?\n/);
+  const head = lines[0]?.split(",") ?? [];
+  const iCur = head.indexOf("CURRENCY"), iDate = head.indexOf("TIME_PERIOD"), iVal = head.indexOf("OBS_VALUE");
+  if (iCur < 0 || iDate < 0 || iVal < 0) return [];
+  const usd = new Map<string, string>(), cur = new Map<string, string>();
+  for (const line of lines.slice(1)) {
+    const c = line.split(",");
+    const v = c[iVal]?.trim();
+    if (!v || !/^\d/.test(v)) continue;
+    if (c[iCur] === "USD") usd.set(c[iDate]!, v);
+    if (c[iCur] === currency) cur.set(c[iDate]!, v);
+  }
+  const out: UnitRate[] = [];
+  for (const [date, usdPerEur] of usd) {
+    if (currency === "EUR") out.push({ date, usdPerUnit: usdPerEur });
+    else {
+      const per = cur.get(date);
+      if (per) out.push({ date, usdPerUnit: new Dec(usdPerEur).div(per).toSignificantDigits(15).toFixed() });
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : 1));
 }

@@ -127,7 +127,7 @@ export default function Trades() {
       <div>
         {!mobile ? (
           <div role="row" className={cx("grid h-10 items-center gap-3 border-b border-white/8 px-4 font-mono text-xs font-medium uppercase tracking-[.06em] text-stone-500", COLS)}>
-            {["Time", "Token", "Side", "Amount", "SOL", "£ value", "Fees", "Gain", "Rule", ""].map((h, i) => (
+            {["Time", "Token", "Side", "Amount", "SOL", "Value", "Fees", "Gain", "Rule", ""].map((h, i) => (
               <span key={i} role="columnheader" className={cx([3, 4, 5, 6, 7].includes(i) && "text-right")}>{h}</span>
             ))}
           </div>

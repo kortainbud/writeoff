@@ -1,7 +1,12 @@
 export interface Wallet { id: string; address: string; label: string | null; source: string }
 export interface Me {
   isAnonymous: boolean;
-  country: "UK" | "US";
+  country: "UK" | "US" | "INTL";
+  /** ISO 3166-1 alpha-2, e.g. GB, NG. */
+  countryCode: string;
+  /** Currency the figures are calculated in (GBP for UK; ECB currency or USD elsewhere). */
+  currency: string;
+  mode: "uk" | "pnl";
   bfLossesGbp: string | null;
   wallets: Wallet[];
   fixitOpen: number;
@@ -14,6 +19,8 @@ export interface Summary {
   fixitOpen: number;
   calcRunId?: string;
   engineVersion?: string;
+  mode?: "uk" | "pnl";
+  currency?: string;
   year?: string;
   years?: string[];
   figures?: {

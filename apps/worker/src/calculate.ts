@@ -22,6 +22,7 @@ import {
   type PriceLookup,
 } from "@writeoff/engine";
 import { calcRuns, disposals, fixitItems, poolBalances, users, yearSummaries, type createDb } from "@writeoff/db";
+import { UK_MODE, type CalcMode } from "./mode";
 
 type Db = ReturnType<typeof createDb>["db"];
 const STABLES = new Set(QUOTE_MINTS.keys());
@@ -36,7 +37,8 @@ export interface CalcResult {
 
 const json = (v: unknown) => JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x instanceof Dec ? x.toString() : x)));
 
-export async function calculateUk(db: Db, userId: string, events: ClassifiedEvent[], prices: PriceLookup): Promise<CalcResult> {
+/** Runs UK rules or gains-and-losses mode (FIFO) depending on `mode` (see ./mode.ts). */
+export async function calculateUk(db: Db, userId: string, events: ClassifiedEvent[], prices: PriceLookup, mode: CalcMode = UK_MODE): Promise<CalcResult> {
   // Decisions from answered fix-it items.
   const answered = await db
     .select()
@@ -51,9 +53,9 @@ export async function calculateUk(db: Db, userId: string, events: ClassifiedEven
         choices: ((i.payload as { choices?: FixitChoice[] }).choices ?? []) as FixitChoice[],
       })),
   );
-  const options = { ...DEFAULT_UK_OPTIONS, transferDecisions: decisions, burnAddresses: BURN_ADDRESSES };
+  const options = { ...DEFAULT_UK_OPTIONS, transferDecisions: decisions, burnAddresses: BURN_ADDRESSES, method: mode.method };
 
-  const priced = events.map((e) => ({ event: e, price: priceEvent(e, prices, STABLES) }));
+  const priced = events.map((e) => ({ event: e, price: priceEvent(e, prices, STABLES, mode.timeZone) }));
   const result = computeUk(priced, prices, STABLES, options);
   const summaries = summariseUk(result.disposals);
 
@@ -61,7 +63,7 @@ export async function calculateUk(db: Db, userId: string, events: ClassifiedEven
   const perYear = new Map<string, { swaps: number; priced: number }>();
   for (const { event, price } of priced) {
     if (!TRADES.has(event.kind) || event.blockTime === null) continue;
-    const y = ukTaxYear(new Date(event.blockTime * 1000));
+    const y = mode.method === "fifo" ? new Date(event.blockTime * 1000).toISOString().slice(0, 4) : ukTaxYear(new Date(event.blockTime * 1000));
     const s = perYear.get(y) ?? { swaps: 0, priced: 0 };
     s.swaps++;
     if (price.priceSource !== "none") s.priced++;
@@ -76,7 +78,7 @@ export async function calculateUk(db: Db, userId: string, events: ClassifiedEven
   return db.transaction(async (tx) => {
     const [run] = await tx
       .insert(calcRuns)
-      .values({ userId, jurisdiction: "UK", engineVersion: ENGINE_VERSION, classifierVersion: CLASSIFIER_VERSION, options: json({ ...options, transferDecisions: Object.fromEntries(decisions), burnAddresses: [...BURN_ADDRESSES] }) })
+      .values({ userId, jurisdiction: mode.jurisdiction, currency: mode.currency, engineVersion: ENGINE_VERSION, classifierVersion: CLASSIFIER_VERSION, options: json({ ...options, transferDecisions: Object.fromEntries(decisions), burnAddresses: [...BURN_ADDRESSES] }) })
       .returning({ id: calcRuns.id });
     const runId = run!.id;
 
@@ -106,7 +108,7 @@ export async function calculateUk(db: Db, userId: string, events: ClassifiedEven
 
     const years: CalcResult["years"] = [];
     for (const [taxYear, s] of summaries) {
-      const params = UK_TAX_PARAMETERS.get(taxYear);
+      const params = mode.method === "uk" ? UK_TAX_PARAMETERS.get(taxYear) : undefined;
       const est = params ? estimateUkTax(s.net, params, bf ? { broughtForwardLosses: bf } : {}) : undefined;
       const py = perYear.get(taxYear) ?? { swaps: 0, priced: 0 };
       await tx.insert(yearSummaries).values({
@@ -151,9 +153,10 @@ export async function calculateUk(db: Db, userId: string, events: ClassifiedEven
     }
 
     // Make this run current; drop superseded runs (no reports pin them yet).
-    await tx.update(calcRuns).set({ isCurrent: false }).where(and(eq(calcRuns.userId, userId), eq(calcRuns.jurisdiction, "UK")));
+    // One current run per user, whatever the rule set (switching country replaces the old run).
+    await tx.update(calcRuns).set({ isCurrent: false }).where(eq(calcRuns.userId, userId));
     await tx.update(calcRuns).set({ isCurrent: true, status: "done" }).where(eq(calcRuns.id, runId));
-    await tx.delete(calcRuns).where(and(eq(calcRuns.userId, userId), eq(calcRuns.jurisdiction, "UK"), ne(calcRuns.id, runId)));
+    await tx.delete(calcRuns).where(and(eq(calcRuns.userId, userId), ne(calcRuns.id, runId)));
 
     const open = fixDrafts.filter((d) => !d.autoDefault && !answered.some((a) => a.kind === d.kind && a.groupKey === d.groupKey)).length;
     return { calcRunId: runId, disposals: rows.length, fixitOpen: open, years: years.sort((a, b) => (a.taxYear < b.taxYear ? -1 : 1)) };

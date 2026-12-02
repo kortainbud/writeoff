@@ -3,6 +3,7 @@ import type { RawTx } from "@writeoff/engine";
 import { createHeliusClient } from "./helius";
 import { fetchHistory } from "./fetch-history";
 import { createTokenBucket } from "./rate-limiter";
+import { parseEcbCsv } from "./prices";
 import { encodePage } from "./raw-store";
 import { gunzipSync } from "node:zlib";
 
@@ -156,5 +157,23 @@ describe("Bank of England CSV", () => {
       { date: "2026-11-02", usdPerGbp: "1.3416" },
       { date: "2026-11-03", usdPerGbp: "1.3415" },
     ]);
+  });
+});
+
+describe("parseEcbCsv", () => {
+  const csv = [
+    "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+    "EXR.D.CAD.EUR.SP00.A,D,CAD,EUR,SP00,A,2026-11-20,1.5723",
+    "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-11-20,1.1500",
+    "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-11-23,1.1600",
+  ].join("\n");
+  it("converts to USD per unit on days both rates exist", () => {
+    const r = parseEcbCsv(csv, "CAD");
+    expect(r).toHaveLength(1);
+    expect(r[0]!.date).toBe("2026-11-20");
+    expect(r[0]!.usdPerUnit.startsWith("0.73141")).toBe(true); // 1.15 / 1.5723
+  });
+  it("EUR uses the USD/EUR rate directly", () => {
+    expect(parseEcbCsv(csv, "EUR").map((x) => x.usdPerUnit)).toEqual(["1.1500", "1.1600"]);
   });
 });

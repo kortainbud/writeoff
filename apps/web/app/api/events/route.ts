@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { Dec, ukTaxYearBounds } from "@writeoff/shared";
+import { Dec, periodBounds } from "@writeoff/shared";
 import { disposals, eventLegs, events, tokens } from "@writeoff/db";
 import { dec, ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -11,7 +11,7 @@ import { currentRun, tokenMeta } from "@/lib/queries";
  * Each row carries its legs and, for sales, the gain and matching rules from the current run.
  */
 const Query = z.object({
-  year: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  year: z.string().regex(/^\d{4}(-\d{2})?$/).optional(), // "2025-26" UK tax year or "2026" calendar year
   kind: z.string().optional(), // comma-separated event kinds
   mint: z.string().max(64).optional(),
   q: z.string().trim().max(64).optional(), // ticker or contract address (prefix)
@@ -25,7 +25,7 @@ export const GET = route(async (req) => {
   const q = Query.parse(Object.fromEntries(new URL(req.url).searchParams));
   const where = [eq(events.userId, userId)];
   if (q.year) {
-    const { start, end } = ukTaxYearBounds(q.year);
+    const { start, end } = periodBounds(q.year);
     where.push(gte(events.blockTime, start), lt(events.blockTime, end));
   }
   if (q.kind) where.push(inArray(events.kind, q.kind.split(",") as (typeof events.kind.enumValues)[number][]));

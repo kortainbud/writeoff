@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Address, KeyChip, Tip, cx } from "@/components/ui";
 import { useMe, useSummary, useYearParam } from "@/lib/client/hooks";
-import { yearLabel } from "@/lib/format";
+import { setDisplayCurrency, yearLabel } from "@/lib/format";
 
 const NAV = [
   { href: "/app", label: "Dashboard", icon: LayoutGrid },
@@ -40,6 +40,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { data: me } = useMe();
   const fixCount = me?.fixitOpen ?? 0;
+  const [yearParam] = useYearParam();
+  const { data: sumForCurrency } = useSummary(yearParam);
+  // Figures are in the current run's currency (GBP for UK rules); set before pages render.
+  setDisplayCurrency(sumForCurrency?.currency ?? me?.currency ?? "GBP");
 
   // Single-key shortcuts shown on the buttons (LocalCan-style key chips): D report, F fix-it.
   useEffect(() => {
@@ -132,14 +136,27 @@ function TopNav({ fixCount }: { fixCount: number }) {
 /** What the figures cover: tax year, wallets, rules. Mono row under the nav, like the reference's logo strip caption. */
 function ContextBar() {
   const href = useAppHref();
+  const [year] = useYearParam();
+  const { data: sum } = useSummary(year);
+  const { data: me } = useMe();
+  const pnl = (sum?.mode ?? me?.mode) === "pnl";
+  const cur = sum?.currency ?? me?.currency ?? "GBP";
   return (
     <div className="lc-cell no-scrollbar flex h-12 items-center gap-2 overflow-x-auto whitespace-nowrap font-mono text-[13px]">
       <YearSwitcher />
       <span className="text-stone-600" aria-hidden>/</span>
       <WalletsMenu />
       <span className="hidden text-stone-600 sm:inline" aria-hidden>/</span>
-      <Tip content="Your figures use HMRC's rules for cryptoassets: same day, 30 days, then pooled cost. Change country in Settings.">
-        <Link href={href("/app/settings")} className="hidden rounded px-1 font-medium text-(--lc-muted) hover:text-(--lc-main) sm:inline">UK tax rules</Link>
+      <Tip
+        content={
+          pnl
+            ? `Gains and losses in ${cur}, by calendar year. Each sale uses your oldest buys first. These are not tax figures. Change country in Settings.`
+            : "Your figures use HMRC's rules for cryptoassets: same day, 30 days, then pooled cost. Change country in Settings."
+        }
+      >
+        <Link href={href("/app/settings")} className="hidden rounded px-1 font-medium text-(--lc-muted) hover:text-(--lc-main) sm:inline">
+          {pnl ? `Gains and losses · ${cur}` : "UK tax rules"}
+        </Link>
       </Tip>
     </div>
   );
@@ -154,7 +171,7 @@ function YearSwitcher() {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger className="inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 font-medium text-(--lc-main) hover:bg-white/5" aria-label="Tax year">
-        <span className="text-(--lc-muted)">Tax year</span>
+        <span className="text-(--lc-muted)">{data?.mode === "pnl" ? "Year" : "Tax year"}</span>
         <span className="num">{current ? yearLabel(current) : "…"}</span>
         <ChevronDown size={14} className="text-faint" aria-hidden />
       </Popover.Trigger>

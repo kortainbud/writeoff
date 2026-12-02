@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/components/ui";
-import { dayMonth, gbp } from "@/lib/format";
+import { currencySymbol, dayMonth, gbp } from "@/lib/format";
 
 /*
  * Dot language: data drawn as dots on a faint dot grid.
@@ -143,7 +143,8 @@ export function DotColumnChart({ series, rows = 19, height = 240 }: { series: { 
     return () => ro.disconnect();
   }, []);
 
-  const axisW = 52;
+  // Wider axis for multi-character currency symbols (e.g. "−CA$1,052" vs "−£1,052"); 10px mono ≈ 7px a character.
+  const axisW = 52 + 7 * Math.max(0, currencySymbol().length - 1);
   const plotW = Math.max(0, width - axisW);
   const plotH = height - 22;
   const dot = Math.max(5, Math.min(9, plotH / rows));
@@ -197,7 +198,7 @@ export function DotColumnChart({ series, rows = 19, height = 240 }: { series: { 
           <svg width={width} height={height} className="block">
             {/* Axis labels */}
             {up > 1 ? <text x={axisW - 10} y={stepY * 0.5 + 4} textAnchor="end" className="fill-faint font-mono text-[10px]">{gbp(String(maxPos), { dp: 0 })}</text> : null}
-            <text x={axisW - 10} y={zeroY + 4} textAnchor="end" className="fill-faint font-mono text-[10px]">£0</text>
+            <text x={axisW - 10} y={zeroY + 4} textAnchor="end" className="fill-faint font-mono text-[10px]">{currencySymbol()}0</text>
             {down > 1 ? <text x={axisW - 10} y={(rows - 0.5) * stepY + 4} textAnchor="end" className="fill-faint font-mono text-[10px]">{gbp(String(-maxNeg), { dp: 0 })}</text> : null}
             <g transform={`translate(${axisW},0)`}>
               {cols.map((c, ci) => {

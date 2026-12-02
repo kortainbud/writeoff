@@ -7,6 +7,7 @@ import { classify, createPriceLookup, JITO_TIP_ACCOUNTS, QUOTE_MINTS, type Class
 import type { RawPageStore } from "@writeoff/chain";
 import { rawPages, wallets, type createDb } from "@writeoff/db";
 import { ensureFx, ensureSolMinutes, loadFx, loadSolMinutes } from "./price-cache";
+import { UK_MODE, type CalcMode } from "./mode";
 
 type Db = ReturnType<typeof createDb>["db"];
 
@@ -31,12 +32,12 @@ export async function loadClassified(db: Db, store: RawPageStore, userId: string
   return { addresses, events: ordered.map((t) => classify(t, ctx)) };
 }
 
-export async function loadPrices(db: Db, events: ClassifiedEvent[]): Promise<PriceLookup> {
+export async function loadPrices(db: Db, events: ClassifiedEvent[], mode: CalcMode = UK_MODE): Promise<PriceLookup> {
   const times = events.filter((e) => e.blockTime !== null && e.kind !== "no_change").map((e) => e.blockTime!);
   if (!times.length) return createPriceLookup(new Map(), []);
   const from = Math.min(...times);
   const to = Math.max(...times);
   await ensureSolMinutes(db, times);
-  await ensureFx(db, from, to);
-  return createPriceLookup(await loadSolMinutes(db, from - 600, to), await loadFx(db, from, to));
+  await ensureFx(db, from, to, mode.currency);
+  return createPriceLookup(await loadSolMinutes(db, from - 600, to), await loadFx(db, from, to, mode.currency));
 }

@@ -1,7 +1,7 @@
 import { BrandMark } from "@/components/brand";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowUpDown, Calculator, Check, FileText, Wallet } from "lucide-react";
+import { ArrowUpDown, Calculator, FileText, Wallet } from "lucide-react";
 import { AppDemo } from "@/components/landing/app-demo";
 import { Halftone, type HalftoneVariant } from "@/components/landing/halftone";
 import { HeroTiles } from "@/components/landing/tile-grid";
@@ -19,13 +19,13 @@ function faqFor(loc: Locale): [string, string][] {
   return [
     ["What do I get?", uk
       ? "Your capital gains and losses for the tax year, an estimate of the tax you owe, and the figures for the capital gains pages (SA108) of your Self Assessment return, with every sale listed and explained for your records or your accountant."
-      : `Every gain and loss on your Solana memecoin trades for the year, in ${loc.currency}, with each sale listed and explained, ready for your tax return or your accountant.`],
+      : "Every gain and loss on your Solana memecoin trades for the year, in your currency, with each sale listed and explained, ready for your tax return or your accountant."],
     ["Is this tax advice?", "No. Writeoff is software that does the maths and shows its working. Check your return with a qualified adviser."],
     ["Which countries can use it?", "Anyone, anywhere. UK traders get full HMRC tax figures and US traders get IRS Form 8949 figures from 15 March 2027. Everywhere else you get every gain and loss in your own currency, ready for your tax return."],
     ["Which tax years can I do?", uk ? "The 2025/26 UK tax year is included in every paid plan. Unlimited adds previous years, for replying to an HMRC letter." : "The current tax year is included in every paid plan. Unlimited adds previous years."],
     ["Will moving coins between my own wallets count as selling?", "No. Add all your wallets and transfers between them are ignored."],
     ["What about fees, failed transactions and rent?", "Network fees, priority fees, Jito tips and platform cuts are split out. Failed transactions keep only their fee as a cost. Token-account rent is a deposit you get back, not a gain."],
-    ["How do you price pump.fun trades?", `From the trade itself: the SOL or USDC you paid or received, at the SOL price for that minute, converted to ${loc.currency}. No price list to go missing.`],
+    ["How do you price pump.fun trades?", `From the trade itself: the SOL or USDC you paid or received, at the SOL price for that minute, converted to your currency. No price list to go missing.`],
     ["Do you need my keys?", "Never. We only read public transaction history from your wallet addresses."],
   ];
 }
@@ -126,7 +126,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             ) : (
               <>
                 <span className="md:hidden"><b className="font-bold">Free preview:</b> no sign-up ⟶</span>
-                <span className="max-md:hidden"><b className="font-bold">Free preview:</b> see your memecoin gains and losses in {loc.currency}, no sign-up ⟶</span>
+                <span className="max-md:hidden"><b className="font-bold">Free preview:</b> see every memecoin gain and loss, no sign-up ⟶</span>
               </>
             )}
           </span>
@@ -161,35 +161,21 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <div className="grid border border-white/30 lg:grid-cols-2">
                 <div className="px-12 py-10 max-sm:px-6 max-sm:py-8">
                   <span className="inline-flex items-center gap-2 rounded-lg border border-white/30 py-1 pl-3 pr-3 font-mono text-sm text-stone-200">
-                    memecoin tax software
+                    solana memecoin tax
                   </span>
-                  <h1 className="mt-6 max-w-[16ch] font-mono text-[clamp(1.75rem,1.5rem+3vw,3.125rem)] font-[350] leading-none tracking-tighter text-white">
-                    Memecoin tax,
+                  <h1 className="mt-6 max-w-[21ch] font-mono text-[clamp(1.75rem,1.5rem+3vw,3.125rem)] font-[350] leading-none tracking-tighter text-white">
+                    Every trade.
                     <br />
-                    worked out.
+                    One tax report.
                   </h1>
                   <p className="mt-6 max-w-[38ch] text-balance text-xl leading-tight text-stone-200">
-                    {loc.tax === "pnl"
-                      ? "Writeoff calculates the gains and losses on your Solana memecoin trades for your tax return. Every swap, one flat price."
-                      : "Writeoff calculates the tax on your Solana memecoin trades. Every swap, one flat price."}
+                    Paste your Solana wallets. Writeoff prices every trade, works out every gain and loss, and gives you the numbers your tax return needs.
                   </p>
-                  <ul className="mt-5 space-y-2 text-[15px] text-stone-200">
-                    {[
-                      uk ? "HMRC Self Assessment (SA108)" : us ? "IRS Form 8949 & Schedule D, from 15 March" : `Every gain and loss in ${loc.currency}`,
-                      "pump.fun, Axiom, Photon & any Solana wallet",
-                      "Available worldwide",
-                    ].map((b) => (
-                      <li key={b} className="flex items-center gap-2.5">
-                        <Check className="size-4 shrink-0 text-[#a7e68f]" strokeWidth={2.5} aria-hidden />
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
                   <div className="mt-6 flex flex-wrap items-center gap-4">
                     <Link href="/app/start" className="lc-btn lc-btn-light">Paste your wallets <K k="S" /></Link>
                     <a href="#pricing" className="lc-btn lc-btn-outline-light">Pricing <K k="P" /></a>
                   </div>
-                  <p className="mt-5 text-sm text-white/70">See what you owe free, with no sign-up. We never need your keys.</p>
+                  <p className="mt-5 text-sm text-white/70">Free to check. No sign-up, no keys, one flat price to download.</p>
                 </div>
                 <HeroTiles />
               </div>
@@ -202,7 +188,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <span className="mr-2 font-mono text-sm font-medium text-(--lc-muted)">For memecoin traders in</span>
               {[loc.cc, ...STRIP.filter((c) => c !== loc.cc)].filter((c) => LOCALES[c]).slice(0, 6).map((c) => (
                 <span key={c} className={`rounded-md border px-2.5 py-1 font-mono text-xs ${c === loc.cc ? "border-[#a7e68f]/50 text-[#a7e68f]" : "border-(--lc-line) text-(--lc-subtle)"}`}>
-                  {LOCALES[c]!.country} · {LOCALES[c]!.currency}
+                  {LOCALES[c]!.country}
                 </span>
               ))}
               <span className="font-mono text-xs text-(--lc-muted)">and everywhere else</span>
@@ -247,7 +233,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <AppDemo kind="paste" />
             </Feature>
           </div>
-          <Feature n="02" title="We work out every gain and loss" lead={uk ? "Each trade is priced in pounds at the minute it happened and matched under HMRC's rules. Fees count as costs and lower your gain." : `Each trade is priced in ${loc.currency} at the minute it happened and matched with the buys it came from. Fees count as costs and lower your gain.`}>
+          <Feature n="02" title="We work out every gain and loss" lead={uk ? "Each trade is priced in pounds at the minute it happened and matched under HMRC's rules. Fees count as costs and lower your gain." : "Each trade is priced in your currency at the minute it happened and matched with the buys it came from. Fees count as costs and lower your gain."}>
             <AppDemo kind="trades" cur={demoCur} />
           </Feature>
           <Feature n="03" title="Get your tax figures" lead={uk ? "Answer any questions in one click. Then download the figures for your Self Assessment return and a full report for your accountant." : us ? "Answer any questions in one click. Then download your Form 8949 figures and a full report for your accountant." : "Answer any questions in one click. Then download every gain and loss for your tax return, with a full report for your accountant."}>
@@ -266,7 +252,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                         {uk ? <>HMRC&apos;s rules, <span className="text-[#a7e68f]">trade by trade</span></> : <>Every sale, <span className="text-[#a7e68f]">shown working</span></>}
                       </h2>
                       <p className="mt-6 max-w-[38ch] text-balance text-xl leading-tight text-stone-400">
-                        {uk ? "In the UK, crypto is taxed like shares. Each sale is matched with buys on the same day, then the next 30 days, then your average cost. Open any row to see how." : `Each sale is matched with the buys it came from and priced in ${loc.currency} at that minute. Open any row to see how.`}
+                        {uk ? "In the UK, crypto is taxed like shares. Each sale is matched with buys on the same day, then the next 30 days, then your average cost. Open any row to see how." : "Each sale is matched with the buys it came from and priced at that minute. Open any row to see how."}
                       </p>
                     </div>
                   </div>
@@ -288,7 +274,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                         <p className="pl-[3ch] text-stone-500">{d}</p>
                       </div>
                     ))}
-                    <p className="text-stone-300"><span className="text-[#a7e68f]">✓</span> gain worked out in {uk ? "pounds" : loc.currency}, rule shown on the row</p>
+                    <p className="text-stone-300"><span className="text-[#a7e68f]">✓</span> gain worked out in {uk ? "pounds" : "your currency"}, rule shown on the row</p>
                   </div>
                 </div>
               </div>

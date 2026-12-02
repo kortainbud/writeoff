@@ -9,6 +9,7 @@ import {
   createTokenBucket,
   fetchBinanceSolUsdt,
   fetchBoeUsdPerGbp,
+  fetchEcbUsdPerUnit,
   fetchCoinbaseSolUsd,
   type MinutePrice,
 } from "@writeoff/chain";
@@ -19,6 +20,7 @@ type Db = ReturnType<typeof createDb>["db"];
 const coinbaseLimiter = createTokenBucket(5);
 const binanceLimiter = createTokenBucket(5);
 const boeLimiter = createTokenBucket(1);
+const ecbLimiter = createTokenBucket(1);
 
 export async function loadSolMinutes(db: Db, fromSec: number, toSec: number) {
   const rows = await db
@@ -85,10 +87,25 @@ export async function ensureSolMinutes(db: Db, epochSecs: number[], log: (m: str
   return requests;
 }
 
-export async function ensureFx(db: Db, fromSec: number, toSec: number) {
+/**
+ * Daily "USD per 1 unit" rates for the calculation currency: GBP from the Bank of England (pair
+ * USDGBP), other ECB currencies from the ECB (pair USD<CUR>), USD needs none.
+ */
+export async function ensureFx(db: Db, fromSec: number, toSec: number, currency = "GBP") {
   // Fetch a little before the first day so weekends/holidays at the start have a previous rate.
   const from = new Date((fromSec - 10 * 86_400) * 1000);
   const to = new Date(toSec * 1000);
+  if (currency === "USD") return 0;
+  if (currency !== "GBP") {
+    const ecb = await fetchEcbUsdPerUnit(currency, from, to, { limiter: ecbLimiter });
+    if (ecb.length) {
+      await db
+        .insert(fxRatesDaily)
+        .values(ecb.map((r) => ({ date: r.date, pair: `USD${currency}`, rate: r.usdPerUnit, source: "ecb_exr" })))
+        .onConflictDoNothing();
+    }
+    return ecb.length;
+  }
   const rows = await fetchBoeUsdPerGbp(from, to, { limiter: boeLimiter });
   if (rows.length) {
     await db
@@ -99,9 +116,16 @@ export async function ensureFx(db: Db, fromSec: number, toSec: number) {
   return rows.length;
 }
 
-export async function loadFx(db: Db, fromSec: number, toSec: number) {
+export async function loadFx(db: Db, fromSec: number, toSec: number, currency = "GBP") {
   const from = new Date((fromSec - 10 * 86_400) * 1000).toISOString().slice(0, 10);
   const to = new Date(toSec * 1000).toISOString().slice(0, 10);
+  if (currency === "USD") {
+    // 1 USD per USD on every day in range (keeps the lookup's 7-day gap rule satisfied).
+    const out: { date: string; rate: string }[] = [];
+    for (let d = Date.parse(from); d <= Date.parse(to) + 86_400_000; d += 86_400_000) out.push({ date: new Date(d).toISOString().slice(0, 10), rate: "1" });
+    return out;
+  }
+  const pair = `USD${currency}`;
   const rows = await db.select().from(fxRatesDaily).where(and(gte(fxRatesDaily.date, from), lte(fxRatesDaily.date, to)));
-  return rows.filter((r) => r.pair === "USDGBP").map((r) => ({ date: r.date, rate: r.rate }));
+  return rows.filter((r) => r.pair === pair).map((r) => ({ date: r.date, rate: r.rate }));
 }

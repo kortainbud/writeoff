@@ -411,7 +411,7 @@ function FixDemo(t: number, c: DemoCur = GBP) {
           </div>
         ) : (
           <div style={{ opacity: seg(t, 6300, 6700) }}>
-            <p className="font-mono text-[14px] uppercase tracking-[.06em] text-white/45">{c.tax === "uk" ? "Tax year 2025/26 · UK" : c.tax === "us" ? "Tax year 2026 · US" : `2026 · ${c.currency}`}</p>
+            <p className="font-mono text-[14px] uppercase tracking-[.06em] text-white/45">{c.tax === "uk" ? "Tax year 2025/26 · UK" : c.tax === "us" ? "Tax year 2026 · US" : "2026 · gains and losses"}</p>
             <h3 className="mt-4 font-mono text-[56px] font-[350] leading-none tracking-tighter text-white">
               {c.tax === "pnl" ? "Net gain" : "You owe about"} <span className="text-[#a7e68f]">{money(Math.round(owe), c).replace(/\.00$/, "")}</span>
             </h3>

@@ -64,7 +64,7 @@ export default function Checkout() {
                     </span>
                     {p.id === rec.id ? <span className="font-mono text-xs text-[#a7e68f]">fits your swaps</span> : null}
                   </span>
-                  <span className="mt-6 font-mono text-[42px] font-[350] leading-none tracking-tighter text-white">£{p.gbp}</span>
+                  <span className="mt-6 font-mono text-[42px] font-[350] leading-none tracking-tighter text-white">{s?.mode === "pnl" ? `$${p.usd}` : `£${p.gbp}`}</span>
                   <span className="mt-2 text-sm text-stone-400">{fits ? p.limitLabel : `Up to ${count(p.limit!)}, you have ${count(swaps)}`}</span>
                   <ul className="mt-6 space-y-2 border-t border-white/15 pt-5 text-sm text-stone-300">
                     {p.includes.map((i) => (
@@ -78,7 +78,7 @@ export default function Checkout() {
 
           <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-lg text-stone-300">
-              <span className="text-white">{chosen.name}</span> for {yearLabel(year)}: <span className="num font-mono text-2xl text-white">£{chosen.gbp}</span>
+              <span className="text-white">{chosen.name}</span> for {yearLabel(year)}: <span className="num font-mono text-2xl text-white">{s?.mode === "pnl" ? `$${chosen.usd}` : `£${chosen.gbp}`}</span>
             </p>
             <Button variant="green" size="lg" disabled>Payments open before launch</Button>
           </div>

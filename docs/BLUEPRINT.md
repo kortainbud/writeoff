@@ -767,6 +767,13 @@ Types: `uuid` PKs (v7, time-ordered) unless noted; `ts` = timestamptz; amounts p
 
 **Not invented:** each column exists to serve a requirement above. Balance deltas are *not* persisted as a table; they're recomputed from raw pages when the classifier version changes (saves the largest table).
 
+**2 Dec 2026, worldwide "gains and losses" mode (founder decision; migration `0004_global_pnl_mode`):**
+- `jurisdiction` enum gains `INTL`. `users.country` holds the rule set (UK / US / INTL); new `users.country_code` holds the ISO 3166-1 alpha-2 country picked; `users.display_currency` the ISO 4217 currency.
+- `calc_runs.currency` (default `GBP`) is the currency of every money column the run wrote. The `*_gbp` column names are historical: they hold amounts in `calc_runs.currency`. Renaming them is deferred.
+- Mode rules live in `@writeoff/shared` `modeFor()`: GB → UK rules in GBP; anywhere else (US until US rules ship) → FIFO, calendar years, UTC days, in the user's currency if the ECB publishes it, else USD. No tax estimates outside the UK. FX for non-GBP currencies comes from ECB reference rates (`fx_rates_daily` pair `USD<CUR>`, source `ecb_exr`); USD needs none.
+- One current calculation per user regardless of rule set; changing country recalculates.
+- No new tables, so RLS is unchanged (new columns are covered by the existing table policies).
+
 ### 7.4 Data flow
 
 ```mermaid

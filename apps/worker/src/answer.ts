@@ -8,6 +8,7 @@ import type { FixitChoice } from "@writeoff/engine";
 import type { RawPageStore } from "@writeoff/chain";
 import { fixitItems, userOverrides, wallets, type createDb } from "@writeoff/db";
 import { calculateUk, type CalcResult } from "./calculate";
+import { calcModeFor } from "./mode";
 import { loadClassified, loadPrices } from "./load";
 
 type Db = ReturnType<typeof createDb>["db"];
@@ -50,6 +51,7 @@ export async function answerFixit(
     return { kind: "wallet_linked", address: payload.counterparty };
   }
   const { events } = await loadClassified(db, store, userId);
-  const prices = await loadPrices(db, events);
-  return { kind: "recalculated", calc: await calculateUk(db, userId, events, prices) };
+  const mode = await calcModeFor(db, userId);
+  const prices = await loadPrices(db, events, mode);
+  return { kind: "recalculated", calc: await calculateUk(db, userId, events, prices, mode) };
 }

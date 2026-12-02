@@ -8,7 +8,7 @@ export async function currentRun(userId: string) {
   const [run] = await db
     .select()
     .from(calcRuns)
-    .where(and(eq(calcRuns.userId, userId), eq(calcRuns.jurisdiction, "UK"), eq(calcRuns.isCurrent, true)))
+    .where(and(eq(calcRuns.userId, userId), eq(calcRuns.isCurrent, true)))
     .orderBy(desc(calcRuns.createdAt))
     .limit(1);
   return run;

@@ -3,7 +3,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Address, Button, ButtonLink, PageHead, Segmented, Skeleton } from "@/components/ui";
+import { Address, Button, ButtonLink, PageHead, Skeleton } from "@/components/ui";
+import { CountrySelect, currencyOf, modeNote } from "@/components/country-select";
 import { api, ApiError } from "@/lib/client/api";
 import { useInvalidateCalc, useMe } from "@/lib/client/hooks";
 import type { Wallet } from "@/lib/client/types";
@@ -25,14 +26,8 @@ export default function Settings() {
 
       <Group title="Tax" body="The rules, year and currency we use, and anything carried in from earlier years.">
         <div className="flex flex-col divide-y divide-(--lc-line)">
-          <div className="flex flex-wrap items-center justify-between gap-3 py-5">
-            <div>
-              <p className="text-lg font-medium text-(--lc-main)">Country</p>
-              <p className="text-sm text-(--lc-muted)">Sets the tax rules, year and currency.</p>
-            </div>
-            <Segmented label="Country" value={me.country} onChange={() => undefined} options={[{ value: "UK", label: "UK" }, { value: "US", label: "US", disabled: true, hint: "15 Mar" }]} />
-          </div>
-          <div className="py-5"><BfLosses initial={me.bfLossesGbp} /></div>
+          <div className="py-5"><CountryRow initial={me.countryCode} /></div>
+          {me.mode === "uk" ? <div className="py-5"><BfLosses initial={me.bfLossesGbp} /></div> : null}
         </div>
       </Group>
 
@@ -132,6 +127,41 @@ function RemoveWallet({ w, disabled }: { w: Wallet; disabled: boolean }) {
         </div>
       </Modal>
     </Dialog.Root>
+  );
+}
+
+function CountryRow({ initial }: { initial: string }) {
+  const invalidate = useInvalidateCalc();
+  const [cc, setCc] = useState(initial);
+  useEffect(() => setCc(initial), [initial]);
+  const [state, setState] = useState("");
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <label htmlFor="country" className="text-lg font-medium text-(--lc-main)">Country</label>
+        <p className="max-w-[46ch] text-sm text-(--lc-muted)">{modeNote(cc)}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <CountrySelect value={cc} onChange={setCc} />
+        <Button
+          size="sm"
+          disabled={cc === initial}
+          onClick={async () => {
+            setState("Saving");
+            try {
+              await api("/api/me", { method: "PATCH", json: { countryCode: cc, currency: currencyOf(cc) } });
+              setState("Saved, recalculating");
+              invalidate();
+            } catch (e) {
+              setState(e instanceof ApiError ? e.message : "Failed");
+            }
+          }}
+        >
+          Save
+        </Button>
+      </div>
+      {state ? <p className="basis-full text-right text-[12px] text-faint" aria-live="polite">{state}</p> : null}
+    </div>
   );
 }
 

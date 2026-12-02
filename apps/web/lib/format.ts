@@ -23,7 +23,24 @@ export function sign(v: string | null | undefined): -1 | 0 | 1 {
   return d.isZero() ? 0 : d.isNeg() ? -1 : 1;
 }
 
-/** £ amount. `signed` adds +/− (gains and losses); otherwise only negatives get a minus. */
+/**
+ * Currency of the figures on screen: the current calculation's currency (GBP for UK rules).
+ * Set once by the app shell from /api/me before pages render. Display only.
+ */
+let SYM = "£";
+export function setDisplayCurrency(code: string) {
+  try {
+    const part = new Intl.NumberFormat("en", { style: "currency", currency: code, currencyDisplay: "symbol" })
+      .formatToParts(0)
+      .find((p) => p.type === "currency")?.value;
+    SYM = part && part !== code ? part : `${code} `;
+  } catch {
+    SYM = `${code} `;
+  }
+}
+export const currencySymbol = () => SYM;
+
+/** Money amount in the display currency. `signed` adds +/− (gains and losses); otherwise only negatives get a minus. */
 export function gbp(v: string | null | undefined, opts: { dp?: number; signed?: boolean } = {}): string {
   const dp = opts.dp ?? 2;
   const body = decimal(v, dp);
@@ -31,7 +48,7 @@ export function gbp(v: string | null | undefined, opts: { dp?: number; signed?: 
   const s = sign(v);
   const rounded = new Dec(v!).toDecimalPlaces(dp).isZero();
   const prefix = rounded ? "" : s < 0 ? MINUS : opts.signed && s > 0 ? "+" : "";
-  return `${prefix}£${body}`;
+  return `${prefix}${SYM}${body}`;
 }
 
 /** Whole-pound £ for hero figures, e.g. £2,140. */

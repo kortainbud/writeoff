@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AppError } from "@writeoff/shared";
+import { modeFor } from "@writeoff/shared";
 import { fixitItems, users, wallets } from "@writeoff/db";
 import { body, ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -19,6 +19,9 @@ export const GET = route(async (req) => {
   return ok({
     isAnonymous,
     country: u?.country ?? "UK",
+    countryCode: u?.countryCode ?? (u?.country === "US" ? "US" : "GB"),
+    currency: modeFor(u?.country, u?.displayCurrency).currency,
+    mode: modeFor(u?.country, u?.displayCurrency).method === "uk" ? "uk" : "pnl",
     bfLossesGbp: u?.bfLossesGbp ?? null,
     wallets: ws.map((w) => ({ id: w.id, address: w.address, label: w.label, source: w.source })),
     fixitOpen: open?.n ?? 0,
@@ -27,7 +30,10 @@ export const GET = route(async (req) => {
 });
 
 const Patch = z.object({
-  country: z.enum(["UK", "US"]).optional(),
+  /** ISO 3166-1 alpha-2. GB → UK rules; anything else → gains-and-losses mode (US rules from 15 March). */
+  countryCode: z.string().regex(/^[A-Z]{2}$/).optional(),
+  /** ISO 4217; used when the ECB publishes it, otherwise figures are in USD. */
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   // Brought-forward losses (£, whole or 2dp). Empty string clears it.
   bfLossesGbp: z.union([z.literal(""), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]).optional(),
 });
@@ -35,13 +41,21 @@ const Patch = z.object({
 export const PATCH = route(async (req) => {
   const { userId } = await requireUser(req);
   const p = await body(req, Patch);
-  if (p.country === "US") throw new AppError("CONFLICT", "The US version opens on 15 March.");
   const set: Partial<typeof users.$inferInsert> = {};
-  if (p.country) set.country = p.country;
+  const [before] = await db.select().from(users).where(eq(users.id, userId));
+  if (p.countryCode) {
+    set.countryCode = p.countryCode;
+    set.country = p.countryCode === "GB" ? "UK" : p.countryCode === "US" ? "US" : "INTL";
+    set.displayCurrency = p.countryCode === "GB" ? "GBP" : (p.currency ?? "USD");
+  }
   if (p.bfLossesGbp !== undefined) set.bfLossesGbp = p.bfLossesGbp === "" ? null : p.bfLossesGbp;
   if (Object.keys(set).length) await db.update(users).set(set).where(eq(users.id, userId));
-  // Brought-forward losses change the estimate: recalculate.
-  const recalc = p.bfLossesGbp !== undefined ? await enqueueImport(userId) : null;
+  // Brought-forward losses change the estimate, and a new country changes the method or currency:
+  // recalculate when anything that feeds the calculation changed and the user has wallets.
+  const modeChanged =
+    !!p.countryCode && JSON.stringify(modeFor(before?.country, before?.displayCurrency)) !== JSON.stringify(modeFor(set.country, set.displayCurrency));
+  const hasWallets = (await db.select({ id: wallets.id }).from(wallets).where(eq(wallets.userId, userId)).limit(1)).length > 0;
+  const recalc = (p.bfLossesGbp !== undefined || modeChanged) && hasWallets ? await enqueueImport(userId) : null;
   return ok({ ok: true, jobId: recalc?.jobId ?? null });
 });
 

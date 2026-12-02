@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
-import { ukTaxYear, ukTaxYearBounds } from "@writeoff/shared";
+import { currentPeriod, periodBounds } from "@writeoff/shared";
 import { disposals, events, fixitItems, yearSummaries } from "@writeoff/db";
 import { dec, ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -20,9 +20,9 @@ export const GET = route(async (req) => {
   if (!run) return ok({ ready: false, fixitOpen: openFixits?.n ?? 0 });
 
   const years = await db.select().from(yearSummaries).where(eq(yearSummaries.calcRunId, run.id)).orderBy(desc(yearSummaries.taxYear));
-  const year = url.searchParams.get("year") ?? years[0]?.taxYear ?? ukTaxYear(new Date());
+  const year = url.searchParams.get("year") ?? years[0]?.taxYear ?? currentPeriod({ method: run.jurisdiction === "UK" ? "uk" : "fifo" });
   const s = years.find((y) => y.taxYear === year);
-  const { start, end } = ukTaxYearBounds(year);
+  const { start, end } = periodBounds(year);
 
   // Cumulative realised P&L by UK day (all disposals: tokens and the SOL/stablecoins spent).
   const daily = await db
@@ -61,6 +61,9 @@ export const GET = route(async (req) => {
   return ok({
     ready: true,
     calcRunId: run.id,
+    /** "uk" = HMRC tax figures; "pnl" = gains and losses only (FIFO, calendar year). */
+    mode: run.jurisdiction === "UK" ? "uk" : "pnl",
+    currency: run.currency,
     engineVersion: run.engineVersion,
     year,
     years: years.map((y) => y.taxYear),

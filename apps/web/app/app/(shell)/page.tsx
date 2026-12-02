@@ -7,7 +7,7 @@ import { Halftone } from "@/components/landing/halftone";
 import { feesLamports, legText, mainLeg, metaFor, SideBadge } from "@/components/trade-bits";
 import { Band, ButtonLink, EmptyState, Figure, KeyChip, Skeleton, TokenBadge } from "@/components/ui";
 import { useEvents, useMe, useSummary, useYearParam } from "@/lib/client/hooks";
-import { count, gbp, gbp0, plural, sol, timeOnly, dayMonth, ukDeadline, yearLabel } from "@/lib/format";
+import { count, currencySymbol, gbp, gbp0, plural, sol, timeOnly, dayMonth, ukDeadline, yearLabel } from "@/lib/format";
 
 /** Dashboard (UI-DSH): what you owe, then why. */
 export default function Dashboard() {
@@ -36,6 +36,7 @@ export default function Dashboard() {
   const low = f?.estimateLowGbp ?? null;
   const high = f?.estimateHighGbp ?? null;
   const ranged = low !== null && high !== null && low !== high;
+  const pnl = s?.mode === "pnl";
 
   const fixN = s.fixitOpen;
   const pricedPct = f?.autoPricedPct ? Number(f.autoPricedPct) : null;
@@ -61,15 +62,16 @@ export default function Dashboard() {
             <div className="lc-card relative grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_260px]">
               <div className="px-8 py-9 max-sm:px-5 max-sm:py-7">
                 <span className="font-mono text-xs font-medium uppercase tracking-[.08em] text-stone-500">
-                  You owe about · {yearLabel(year)} · UK rules
+                  {pnl ? <>Net gain · {yearLabel(year)}</> : <>You owe about · {yearLabel(year)} · UK rules</>}
                 </span>
                 <h1 id="owe" className="mt-4">
-                  <span className="sr-only">You owe about</span>
-                  <Figure value={gbp0(high)} stale={recalculating} className="font-pixel text-[clamp(3.5rem,2rem+5vw,6.5rem)] leading-none text-(--lc-main)" />
+                  <span className="sr-only">{pnl ? "Net gain" : "You owe about"}</span>
+                  <Figure value={pnl ? gbp0(f.netGbp, true) : gbp0(high)} stale={recalculating} className={`font-pixel leading-none text-(--lc-main) ${currencySymbol().length > 1 ? "text-[clamp(2.5rem,1.5rem+3.2vw,4.5rem)]" : "text-[clamp(3.5rem,2rem+5vw,6.5rem)]"}`} />
                 </h1>
                 <p className="mt-4 text-[17px] text-(--lc-subtle)">
-                  {ranged ? <>Between <Figure value={gbp0(low)} stale={recalculating} /> and <Figure value={gbp0(high)} stale={recalculating} /> · </> : null}
-                  Due <span className="text-(--lc-main)">{ukDeadline(year)}</span>
+                  {pnl ? <>Gains and losses, oldest buys first · not tax figures</> : null}
+                  {!pnl && ranged ? <>Between <Figure value={gbp0(low)} stale={recalculating} /> and <Figure value={gbp0(high)} stale={recalculating} /> · </> : null}
+                  {!pnl ? <>Due <span className="text-(--lc-main)">{ukDeadline(year)}</span></> : null}
                   {pricedPct !== null ? <> · <span className="text-[#a7e68f]">{pricedPct.toFixed(pricedPct === 100 ? 0 : 1)}% auto-priced</span></> : null}
                 </p>
               </div>
@@ -211,7 +213,7 @@ function RecentTrades({ year }: { year: string }) {
           <th scope="col" className="pb-1.5 font-normal">Time</th>
           <th scope="col" className="pb-1.5 font-normal">Token</th>
           <th scope="col" className="pb-1.5 font-normal">Side</th>
-          <th scope="col" className="hidden pb-1.5 text-right font-normal sm:table-cell">£ value</th>
+          <th scope="col" className="hidden pb-1.5 text-right font-normal sm:table-cell">Value</th>
           <th scope="col" className="pb-1.5 text-right font-normal">Gain</th>
         </tr>
       </thead>

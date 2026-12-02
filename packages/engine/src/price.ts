@@ -14,8 +14,11 @@ export type PriceSource = "trade_sol" | "trade_usdc" | "none";
 export interface PriceLookup {
   /** SOL/USD close for the minute containing `epochSec`, or the nearest earlier minute within 5 min. */
   solUsdAt(epochSec: number): { close: string; source: string } | undefined;
-  /** USD per £1 on or before the given UK date (YYYY-MM-DD). */
-  usdPerGbpOn(ukDate: string): { rate: string; date: string } | undefined;
+  /**
+   * USD per 1 unit of the calculation currency (GBP for UK rules) on or before the given date
+   * (YYYY-MM-DD). The `*Gbp` fields below and in the database hold amounts in that currency.
+   */
+  usdPerUnitOn(date: string): { rate: string; date: string } | undefined;
 }
 
 export interface PricedValue {
@@ -30,7 +33,8 @@ export interface PricedValue {
 
 const TRADES = new Set(["buy", "sell", "swap_token_token"]);
 
-export function priceEvent(e: ClassifiedEvent, prices: PriceLookup, stableMints: ReadonlySet<string>): PricedValue {
+/** `timeZone` picks the calendar day for the FX rate: UK days for UK rules, UTC in gains-and-losses mode. */
+export function priceEvent(e: ClassifiedEvent, prices: PriceLookup, stableMints: ReadonlySet<string>, timeZone: string = UK_TIMEZONE): PricedValue {
   if (!TRADES.has(e.kind)) return { priceSource: "none", reason: "not_a_trade" };
   if (!e.quote) return { priceSource: "none", reason: "no_quote_leg" };
   if (e.blockTime === null) return { priceSource: "none", reason: "no_block_time" };
@@ -52,8 +56,8 @@ export function priceEvent(e: ClassifiedEvent, prices: PriceLookup, stableMints:
     return { priceSource: "none", reason: "no_quote_leg" };
   }
 
-  const ukDate = dayKey(new Date(e.blockTime * 1000), UK_TIMEZONE);
-  const fx = prices.usdPerGbpOn(ukDate);
+  const ukDate = dayKey(new Date(e.blockTime * 1000), timeZone);
+  const fx = prices.usdPerUnitOn(ukDate);
   if (!fx) return { priceSource: "none", reason: "fx_missing" };
   const gbp = usd.div(fx.rate);
   return {
@@ -80,7 +84,7 @@ export function createPriceLookup(
       }
       return undefined;
     },
-    usdPerGbpOn(ukDate) {
+    usdPerUnitOn(ukDate) {
       // Binary search for the latest date ≤ ukDate.
       let lo = 0;
       let hi = sortedFx.length - 1;

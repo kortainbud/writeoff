@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { isSolanaAddress } from "@writeoff/shared";
 import { PENDING_KEY } from "@/components/landing/wallet-box";
 import { Mark } from "@/components/shell";
-import { Address, Button, Segmented, cx } from "@/components/ui";
+import { Address, Button, cx } from "@/components/ui";
+import { CountrySelect, currencyOf, guessCountry, modeNote } from "@/components/country-select";
 import { api, ApiError } from "@/lib/client/api";
 import type { Me } from "@/lib/client/types";
 import { short } from "@/lib/format";
@@ -16,7 +17,7 @@ import { ensureSession } from "@/lib/supabase/browser";
 export default function Start() {
   const router = useRouter();
   const [text, setText] = useState("");
-  const [country, setCountry] = useState<"UK" | "US">("UK");
+  const [country, setCountry] = useState("GB");
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +28,11 @@ export default function Start() {
       setText(pending.split(/[\s,;]+/).filter(Boolean).join("\n"));
       sessionStorage.removeItem(PENDING_KEY);
     }
-    api<Me>("/api/me").then(setMe, () => setMe(null));
+    setCountry(guessCountry());
+    api<Me>("/api/me").then((m) => {
+      setMe(m);
+      if (m.wallets.length) setCountry(m.countryCode);
+    }, () => setMe(null));
   }, []);
 
   const existing = useMemo(() => new Set(me?.wallets.map((w) => w.address) ?? []), [me]);
@@ -56,7 +61,7 @@ export default function Start() {
     try {
       await ensureSession();
       if (fresh.length) await api("/api/wallets", { method: "POST", json: { text: fresh.map((l) => l.a).join("\n") } });
-      await api("/api/me", { method: "PATCH", json: { country } });
+      await api("/api/me", { method: "PATCH", json: { countryCode: country, currency: currencyOf(country) } });
       const { jobId } = await api<{ jobId: string }>("/api/imports", { method: "POST" });
       router.push(`/app/import/${jobId}`);
     } catch (e) {
@@ -120,18 +125,11 @@ export default function Start() {
                 ) : null}
 
                 <div className="mt-8">
-                  <p className="font-mono text-sm text-stone-400">Where you pay tax</p>
+                  <label htmlFor="country" className="font-mono text-sm text-stone-400">Where you pay tax</label>
                   <div className="mt-3">
-                    <Segmented
-                      label="Country"
-                      value={country}
-                      onChange={setCountry}
-                      options={[
-                        { value: "UK", label: "UK" },
-                        { value: "US", label: "US", disabled: true, hint: "15 March" },
-                      ]}
-                    />
+                    <CountrySelect value={country} onChange={setCountry} />
                   </div>
+                  <p className="mt-2 max-w-[44ch] text-sm text-stone-400">{modeNote(country)}</p>
                 </div>
 
                 <div className="mt-auto pt-10">

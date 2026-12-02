@@ -11,6 +11,7 @@ import { CLASSIFIER_VERSION, priceEvent, QUOTE_MINTS } from "@writeoff/engine";
 import { fetchHistory, type HeliusClient, type RawPageStore } from "@writeoff/chain";
 import { chainWallets, eventLegs, events, importJobs, rawPages, tokens, transactions, wallets, type createDb } from "@writeoff/db";
 import { calculateUk, type CalcResult } from "./calculate";
+import { calcModeFor } from "./mode";
 import { loadClassified, loadPrices } from "./load";
 
 type Db = ReturnType<typeof createDb>["db"];
@@ -134,7 +135,8 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     await save("pricing");
 
     // ── pricing ───────────────────────────────────────────────────────────
-    const lookup = await loadPrices(db, classified);
+    const mode = await calcModeFor(db, job.userId);
+    const lookup = await loadPrices(db, classified, mode);
     lap("pricing");
     await save("calculating");
 
@@ -144,7 +146,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     await db.transaction(async (tx) => {
       await tx.delete(events).where(eq(events.userId, job.userId));
       const rows = classified.map((e) => {
-        const p = priceEvent(e, lookup, STABLES);
+        const p = priceEvent(e, lookup, STABLES, mode.timeZone);
         if (p.priceSource !== "none") priced++;
         const primary = e.token?.wallet ?? e.quote?.wallet ?? e.legs[0]?.wallet;
         return {
@@ -190,7 +192,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
       }
     });
     lap("writing");
-    const calc = await calculateUk(db, job.userId, classified, lookup);
+    const calc = await calculateUk(db, job.userId, classified, lookup, mode);
     lap("calculating");
     await save("done", { status: "done", finishedAt: new Date() });
 
