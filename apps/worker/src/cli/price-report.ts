@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { Dec } from "@writeoff/shared";
+import { Dec, minMax } from "@writeoff/shared";
 import {
   classify,
   createPriceLookup,
@@ -34,8 +34,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".gz")).sort()) {
 }
 const trades = events.filter((e) => ["buy", "sell", "swap_token_token"].includes(e.kind));
 const times = trades.map((e) => e.blockTime).filter((t): t is number => t !== null);
-const from = Math.min(...times);
-const to = Math.max(...times);
+const { min: from, max: to } = minMax(times) ?? { min: 0, max: 0 };
 
 const { db, close } = createDb(undefined, { max: 4 });
 const t0 = performance.now();

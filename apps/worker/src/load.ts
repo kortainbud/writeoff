@@ -1,3 +1,4 @@
+import { minMax } from "@writeoff/shared";
 /**
  * Shared by imports and recalculations: read every stored page for a user's wallets, classify them
  * as one set, and build a price lookup covering every event (trades, fees, transfers, side legs).
@@ -34,9 +35,9 @@ export async function loadClassified(db: Db, store: RawPageStore, userId: string
 
 export async function loadPrices(db: Db, events: ClassifiedEvent[], mode: CalcMode = UK_MODE): Promise<PriceLookup> {
   const times = events.filter((e) => e.blockTime !== null && e.kind !== "no_change").map((e) => e.blockTime!);
-  if (!times.length) return createPriceLookup(new Map(), []);
-  const from = Math.min(...times);
-  const to = Math.max(...times);
+  const range = minMax(times);
+  if (!range) return createPriceLookup(new Map(), []);
+  const { min: from, max: to } = range;
   await ensureSolMinutes(db, times);
   await ensureFx(db, from, to, mode.currency);
   return createPriceLookup(await loadSolMinutes(db, from - 600, to), await loadFx(db, from, to, mode.currency));

@@ -1,3 +1,4 @@
+import { minMax } from "@writeoff/shared";
 /**
  * Dev CLI: full UK calculation for a wallet from its stored raw pages.
  *   pnpm --filter @writeoff/worker tax <address>
@@ -34,8 +35,7 @@ const ordered = txs
   .sort((a, b) => a.slot - b.slot || ((a as { transactionIndex?: number }).transactionIndex ?? 0) - ((b as { transactionIndex?: number }).transactionIndex ?? 0));
 const events = ordered.map((t) => classify(t, ctx));
 const times = events.map((e) => e.blockTime).filter((x): x is number => x !== null);
-const from = Math.min(...times);
-const to = Math.max(...times);
+const { min: from, max: to } = minMax(times) ?? { min: 0, max: 0 };
 
 const { db, close } = createDb(undefined, { max: 4 });
 // Fees, transfers and side legs need SOL prices too, not just trades.

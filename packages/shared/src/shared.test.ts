@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Dec, fromBaseUnits, toBaseUnits, signed } from "./money";
 import { dayKey, ukTaxYear, usTaxYear, UK_TIMEZONE } from "./tax-year";
+import { minMax } from "./range";
 
 describe("money", () => {
   it("converts base units without float drift", () => {
@@ -81,5 +82,16 @@ describe("ukTaxYearBounds", () => {
     expect(ukTaxYear(new Date(end.getTime() - 1))).toBe("2025-26");
     expect(ukTaxYear(end)).toBe("2026-27");
     expect(() => ukTaxYearBounds("2025-27")).toThrow(RangeError);
+  });
+});
+
+describe("minMax", () => {
+  it("handles empty and small lists", () => {
+    expect(minMax([])).toBeNull();
+    expect(minMax([5, -2, 9])).toEqual({ min: -2, max: 9 });
+  });
+  it("handles a million values without overflowing the stack", () => {
+    const big = Array.from({ length: 1_000_000 }, (_, i) => 1_700_000_000 + i);
+    expect(minMax(big)).toEqual({ min: 1_700_000_000, max: 1_700_999_999 });
   });
 });
