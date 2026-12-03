@@ -162,7 +162,10 @@ export function computeUk(
           if (l.mint === e.quote.mint || l.mint === e.token.mint) continue;
           const v = quoteValue(l.mint, l.raw < 0n ? -l.raw : l.raw, l.decimals, at);
           if (v === undefined) {
+            // Unpriced side legs: a leftover received costs nothing; a leftover given up goes for nothing
+            // (routing leftovers, classifier 0.3.0, and unread transactions the user explained).
             if (l.raw > 0n) push(acqs, l.mint, { id: id(sig, "side"), day, qty: l.raw, cost: ZERO });
+            else push(disps, l.mint, { id: id(sig, "side"), day, qty: -l.raw, proceeds: ZERO, extraCosts: ZERO, signature: sig, role: "token" });
             continue;
           }
           if (l.raw > 0n) push(acqs, l.mint, { id: id(sig, "side"), day, qty: l.raw, cost: v });

@@ -6,7 +6,7 @@ import { useAppHref } from "@/components/shell";
 import { Address, Band, Button, ButtonLink, EmptyState, Kbd, PageHead, Panel, Skeleton, SolscanLink, TokenBadge, cx } from "@/components/ui";
 import { api, ApiError } from "@/lib/client/api";
 import { useFixit, useInvalidateCalc, useMe } from "@/lib/client/hooks";
-import type { FixitItem, TokenMeta } from "@/lib/client/types";
+import type { FixitChoice, FixitItem, TokenMeta } from "@/lib/client/types";
 import { count, dateOnly, MINUS, qty, sol } from "@/lib/format";
 
 const KIND_TITLE: Record<string, string> = {
@@ -30,7 +30,7 @@ const GROUP_INFO: Record<Group, { title: string; body: string; mark: string }> =
   sol_in: { title: "SOL that arrived", body: "SOL sent to you from an address we don't know. Often an exchange withdrawal or another wallet of yours.", mark: "#ADEDA5" },
   tokens_out: { title: "Tokens sent out", body: "Tokens you sent to an address we don't know, without a trade.", mark: "#9D8FE6" },
   tokens_in: { title: "Tokens that arrived", body: "Tokens sent to you without a trade. Usually airdrops, or tokens moved from another wallet of yours.", mark: "#F0ED92" },
-  unread: { title: "Couldn't read", body: "Transactions we couldn't make sense of, or trades we couldn't price. Have a look on Solscan.", mark: "#a8a29e" },
+  unread: { title: "Couldn't read", body: "Transactions we couldn't make sense of. Tell us if it was a buy or a sell, or leave it out of your figures. Trades we couldn't price are here too.", mark: "#a8a29e" },
 };
 const SIZES = ["all", "big", "small"] as const;
 const BIG = 1_000_000_000n; // 1 SOL
@@ -53,7 +53,13 @@ const solAbs = (i: FixitItem) => {
 };
 const tokenMints = (i: FixitItem) => (i.kind === "sold_more_than_bought" ? [i.groupKey] : Object.keys(i.payload.amounts).filter((m) => m !== "SOL"));
 const isSolGroup = (g: Group) => g === "sol_in" || g === "sol_out";
-const bulkable = (g: Group) => g !== "missing" && g !== "unread";
+const bulkable = (g: Group) => g !== "missing";
+/** Unread-transaction answers name a token: show its symbol rather than the shortened address. */
+function choiceLabel(c: FixitChoice, tokens: Record<string, TokenMeta>): string {
+  if (!c.event) return c.label;
+  const sym = tokens[c.event.mint]?.symbol;
+  return sym ? `I ${c.event.kind === "buy" ? "bought" : "sold"} ${sym}` : c.label;
+}
 
 export default function Fix() {
   const { data, isLoading } = useFixit("open");
@@ -273,7 +279,8 @@ export default function Fix() {
           <Panel title="Answered" mark="#ADEDA5" bodyClass="px-6 pb-3">
             <ul className="divide-y divide-white/8 text-[15px]">
               {answered.data.items.slice(0, 25).map((i) => {
-                const label = i.payload.choices.find((c) => c.id === i.answer?.choiceId)?.label ?? i.answer?.choiceId;
+                const picked = i.payload.choices.find((c) => c.id === i.answer?.choiceId);
+                const label = picked ? choiceLabel(picked, answered.data?.tokens ?? {}) : i.answer?.choiceId;
                 return (
                   <li key={i.id} className="flex items-center justify-between gap-3 py-3">
                     <span className="min-w-0 truncate text-(--lc-muted)">
@@ -310,10 +317,14 @@ function GroupList({
   const [choice, setChoice] = useState("");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const canBulk = bulkable(group);
-  const choices = (all[0]?.payload.choices ?? []).filter((c) => !c.linkWallet);
+  // Answers every shown question shares (for unread transactions that's usually just "Leave it out").
+  const answerable = shown.filter((i) => i.payload.choices.length > 0);
+  const choices = (answerable[0]?.payload.choices ?? []).filter(
+    (c) => !c.linkWallet && !c.event && answerable.every((i) => i.payload.choices.some((x) => x.id === c.id)),
+  );
+  const canBulk = bulkable(group) && choices.length > 0;
   const visible = shown.slice(0, limit);
-  const target = picked.size ? shown.filter((i) => picked.has(i.id)) : shown;
+  const target = (picked.size ? shown.filter((i) => picked.has(i.id)) : shown).filter((i) => i.payload.choices.length > 0);
 
   // Tokens that appear most in this group, for the token filter.
   const topTokens = useMemo(() => {
@@ -340,7 +351,7 @@ function GroupList({
     setSaving(true);
     setMsg(null);
     try {
-      const kind = group === "sol_out" || group === "tokens_out" ? "transfer_out" : "transfer_in";
+      const kind = group === "unread" ? "unknown_event" : group === "sol_out" || group === "tokens_out" ? "transfer_out" : "transfer_in";
       const ids = target.map((i) => i.id);
       const r = await api<{ answered: number }>("/api/fixit/bulk", { method: "POST", json: { kind, choiceId: choice, ids } });
       onAnswered(ids);
@@ -355,7 +366,8 @@ function GroupList({
     }
   }
 
-  const allPicked = visible.length > 0 && visible.every((i) => picked.has(i.id));
+  const pickable = visible.filter((i) => i.payload.choices.length);
+  const allPicked = pickable.length > 0 && pickable.every((i) => picked.has(i.id));
   return (
     <div className="lc-card overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/8 px-6 py-5 max-sm:px-4">
@@ -407,14 +419,18 @@ function GroupList({
 
       {canBulk && shown.length ? (
         <div className="flex flex-wrap items-center gap-2 border-b border-white/8 bg-black/20 px-6 py-3 text-sm text-(--lc-subtle) max-sm:px-4">
-          <span>{picked.size ? `Answer ${count(picked.size)} ticked as` : `Answer all ${count(shown.length)} shown as`}</span>
+          <span>{picked.size ? `Answer ${count(target.length)} ticked as` : `Answer all ${count(target.length)} shown as`}</span>
           <select value={choice} onChange={(e) => setChoice(e.target.value)} className="lc-input h-8 py-0 pl-2.5 pr-7 text-sm" aria-label="Answer">
             <option value="">Choose an answer</option>
             {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
           <Button size="sm" disabled={!choice || saving} onClick={apply}>{saving ? "Saving…" : "Apply"}</Button>
           {msg ? <span className="text-(--lc-main)" role="status">{msg}</span> : null}
-          <span className="basis-full text-xs text-(--lc-muted)">&quot;Another wallet of mine&quot; isn&apos;t offered here: add those wallets one at a time so we read their history.</span>
+          <span className="basis-full text-xs text-(--lc-muted)">
+            {group === "unread"
+              ? "\"I bought…\" and \"I sold…\" name a token, so answer those one by one."
+              : "\"Another wallet of mine\" isn't offered here: add those wallets one at a time so we read their history."}
+          </span>
         </div>
       ) : null}
 
@@ -426,14 +442,14 @@ function GroupList({
                 type="checkbox"
                 className="size-4 accent-[#a7e68f]"
                 checked={allPicked}
-                onChange={() => setPicked(allPicked ? new Set() : new Set(visible.map((i) => i.id)))}
+                onChange={() => setPicked(allPicked ? new Set() : new Set(visible.filter((i) => i.payload.choices.length).map((i) => i.id)))}
                 aria-label="Tick all shown"
               />
               Tick all shown
             </li>
           ) : null}
           {visible.map((i) => (
-            <Row key={i.id} i={i} group={group} tokens={tokens} picked={picked.has(i.id)} onPick={canBulk ? () => toggle(i.id) : undefined} onOpen={() => onOpen(i.id)} />
+            <Row key={i.id} i={i} group={group} tokens={tokens} picked={picked.has(i.id)} onPick={canBulk && i.payload.choices.length ? () => toggle(i.id) : undefined} onOpen={() => onOpen(i.id)} />
           ))}
         </ul>
       ) : (
@@ -478,7 +494,7 @@ function Row({ i, group, tokens, picked, onPick, onOpen }: { i: FixitItem; group
         {group === "missing" ? (
           <TokenBadge mint={i.groupKey} symbol={tokens[i.groupKey]?.symbol ?? null} iconUrl={tokens[i.groupKey]?.iconUrl ?? null} size={16} />
         ) : group === "unread" ? (
-          <span className="text-[14px] text-(--lc-main)">{KIND_TITLE[i.kind]}</span>
+          Object.keys(p.amounts).length ? <Amounts amounts={p.amounts} tokens={tokens} max={3} /> : <span className="text-[14px] text-(--lc-main)">{KIND_TITLE[i.kind]}</span>
         ) : (
           <Amounts amounts={p.amounts} tokens={tokens} />
         )}
@@ -490,7 +506,7 @@ function Row({ i, group, tokens, picked, onPick, onOpen }: { i: FixitItem; group
         </div>
       </div>
       <Button size="sm" variant="ghost" onClick={onOpen} className="shrink-0">
-        {group === "unread" || group === "missing" ? "Look" : "Answer"} <ArrowRight size={13} aria-hidden />
+        {group === "missing" || !i.payload.choices.length ? "Look" : "Answer"} <ArrowRight size={13} aria-hidden />
       </Button>
     </li>
   );
@@ -526,7 +542,7 @@ function FixCard({ n, item, tokens, busy, error, onAnswer, onSkip }: { n: number
                   )}
                 >
                   <span className="w-[2ch] shrink-0 text-[#a7e68f]">{i + 1}</span>
-                  {c.label}
+                  {choiceLabel(c, tokens)}
                 </button>
               ))
             ) : (
@@ -541,7 +557,7 @@ function FixCard({ n, item, tokens, busy, error, onAnswer, onSkip }: { n: number
                 {def ? (
                   <Button variant="ghost" size="sm" onClick={() => onAnswer(def.id)} disabled={!!busy}>
                     I&apos;m not sure
-                    <span className="text-stone-500">· treat as &ldquo;{def.label.toLowerCase()}&rdquo;</span>
+                    <span className="text-stone-500">· treat as &ldquo;{choiceLabel(def, tokens).toLowerCase()}&rdquo;</span>
                   </Button>
                 ) : null}
                 {item.kind === "sold_more_than_bought" ? <ButtonLink href="/app/start" size="sm" variant="outline-light">Add a wallet</ButtonLink> : null}

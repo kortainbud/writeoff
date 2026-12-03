@@ -7,7 +7,12 @@ import { extractDeltas, type TxDeltas } from "./deltas";
  * DEX was used. Registries (Jito tip accounts, platform fee accounts, quote assets) are data.
  */
 
-export const CLASSIFIER_VERSION = "0.2.0";
+/**
+ * 0.3.0: routing leftovers. A token the user gained or lost less than 1% of, while far more of it moved
+ * through the same transaction, is a side leg (e.g. a sliver of an aggregator's intermediate token), not a
+ * second asset bought or sold.
+ */
+export const CLASSIFIER_VERSION = "0.3.0";
 
 export type EventKind =
   | "buy"
@@ -154,6 +159,31 @@ function counterpartyFor(tx: RawTx, ctx: ClassifyContext, mint: string, directio
   return best;
 }
 
+/** Largest net movement of each token mint by any single owner outside the user's wallets. */
+function outsideMovement(tx: RawTx, ctx: ClassifyContext): Map<string, bigint> {
+  const meta = tx.meta!;
+  const net = new Map<string, bigint>();
+  const add = (list: typeof meta.postTokenBalances, sign: bigint) => {
+    for (const b of list ?? []) {
+      if (!b.owner || ctx.userWallets.has(b.owner)) continue;
+      const k = `${b.mint}|${b.owner}`;
+      net.set(k, (net.get(k) ?? 0n) + sign * BigInt(b.uiTokenAmount.amount));
+    }
+  };
+  add(meta.postTokenBalances, 1n);
+  add(meta.preTokenBalances, -1n);
+  const out = new Map<string, bigint>();
+  for (const [k, v] of net) {
+    const mint = k.slice(0, k.indexOf("|"));
+    const abs = v < 0n ? -v : v;
+    if (abs > (out.get(mint) ?? 0n)) out.set(mint, abs);
+  }
+  return out;
+}
+
+/** Below this share of what moved through the transaction, a token leg is a routing leftover. */
+const LEFTOVER_PER_CENT = 1n;
+
 export function classify(tx: RawTx, ctx: ClassifyContext): ClassifiedEvent {
   const d = extractDeltas(tx, ctx.userWallets);
   const signatures = BigInt(tx.transaction.signatures.length);
@@ -223,8 +253,24 @@ export function classify(tx: RawTx, ctx: ClassifyContext): ClassifiedEvent {
 
   const ins = nonZero.filter(([, v]) => v.raw > 0n);
   const outs = nonZero.filter(([, v]) => v.raw < 0n);
-  const tokenIns = ins.filter(([m]) => !isQuote(m));
-  const tokenOuts = outs.filter(([m]) => !isQuote(m));
+  const allTokenIns = ins.filter(([m]) => !isQuote(m));
+  const allTokenOuts = outs.filter(([m]) => !isQuote(m));
+  // Routing leftovers (0.3.0): only when more than one token moved, and never all of them.
+  let tokenIns = allTokenIns;
+  let tokenOuts = allTokenOuts;
+  if (allTokenIns.length + allTokenOuts.length > 1) {
+    const moved = outsideMovement(tx, ctx);
+    const leftover = ([m, v]: (typeof ins)[number]) => {
+      const abs = v.raw < 0n ? -v.raw : v.raw;
+      return abs * 100n < (moved.get(m) ?? 0n) * LEFTOVER_PER_CENT;
+    };
+    const keptIns = allTokenIns.filter((x) => !leftover(x));
+    const keptOuts = allTokenOuts.filter((x) => !leftover(x));
+    if (keptIns.length + keptOuts.length > 0) {
+      tokenIns = keptIns;
+      tokenOuts = keptOuts;
+    }
+  }
   const quoteIns = ins.filter(([m]) => isQuote(m));
   const quoteOuts = outs.filter(([m]) => isQuote(m));
   // Prefer SOL as the quote when several quote assets move (e.g. SOL→USDC is "buy USDC with SOL").

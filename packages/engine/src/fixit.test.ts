@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SOL, type ClassifiedEvent } from "./classify";
 import { createPriceLookup } from "./price";
-import { buildFixit, decisionsFromAnswers } from "./fixit";
+import { applyEventDecisions, buildFixit, decisionsFromAnswers, eventDecisionsFromAnswers, unreadChoices } from "./fixit";
 import { computeUk } from "./uk/build";
 
 const t0 = Date.parse("2025-07-14T10:00:00Z") / 1000;
@@ -115,5 +115,43 @@ describe("buildFixit", () => {
     expect(sol.proceeds.toString()).toBe("80"); // 1 SOL × $100 ÷ 1.25
     expect(r.flags.filter((f) => f.kind === "unpriced_trade").map((f) => f.asset)).toEqual(["M"]);
     expect(r.pools.get("N")?.cost.toString()).toBe("0"); // tokens can't be valued from a transfer
+  });
+});
+
+describe("unread transactions", () => {
+  const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const unread = e("unknown", 1, { legs: [leg(SOL, -2_000_000_000n, 9), leg("A", 500n), leg("B", 7n)] });
+
+  it("offers a buy of each token that arrived, plus leave it out (the default)", () => {
+    expect(unreadChoices(unread.legs).map((c) => [c.id, c.event?.kind, c.event?.mint])).toEqual([
+      ["buy0", "buy", "A"],
+      ["buy1", "buy", "B"],
+      ["leave", undefined, undefined],
+    ]);
+    expect(unreadChoices([leg("A", -5n), leg(USDC, 10n)]).map((c) => c.id)).toEqual(["sell0", "leave"]);
+    // Tokens both ways: no guess at which was bought.
+    expect(unreadChoices([leg("A", -5n), leg("B", 5n), leg(SOL, -1n, 9)]).map((c) => c.id)).toEqual(["leave"]);
+    const [item] = buildFixit([unread], [{ kind: "unknown_event", signature: "s1" }]);
+    expect(item!.payload.defaultChoice).toBe("leave");
+    expect(item!.payload.amounts).toEqual({ SOL: "-2000000000", A: "500", B: "7" });
+  });
+
+  it("turns an explained transaction into a priced buy; the other token arrives at no cost", () => {
+    const choices = unreadChoices(unread.legs);
+    const decisions = eventDecisionsFromAnswers([{ kind: "unknown_event", groupKey: "s1", choiceId: "buy0", choices }]);
+    const [ev] = applyEventDecisions([unread], decisions);
+    expect(ev).toMatchObject({ kind: "buy", token: { mint: "A", raw: 500n }, quote: { mint: SOL, raw: -2_000_000_000n } });
+    const prices = createPriceLookup(new Map(), [{ date: "2025-07-14", rate: "1.25" }]);
+    const r = computeUk([{ event: ev!, price: { priceSource: "trade_sol", valueGbp: "160" } }], prices, new Set(), {
+      feesAsAllowableCost: true,
+      feesAsSolDisposals: false,
+      inboundSolAtMarketValue: true,
+    });
+    expect(r.pools.get("A")?.cost.toString()).toBe("160");
+    expect(r.pools.get("B")).toMatchObject({ qty: 7n });
+    expect(r.pools.get("B")?.cost.toString()).toBe("0");
+    expect(r.flags.map((f) => f.kind)).not.toContain("unknown_event");
+    // "Leave it out" changes nothing.
+    expect(applyEventDecisions([unread], eventDecisionsFromAnswers([{ kind: "unknown_event", groupKey: "s1", choiceId: "leave", choices }]))[0]).toBe(unread);
   });
 });

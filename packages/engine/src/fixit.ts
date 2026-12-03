@@ -1,4 +1,5 @@
-import { SOL, type ClassifiedEvent } from "./classify";
+import { SOL, type ClassifiedEvent, type Leg } from "./classify";
+import { QUOTE_MINTS } from "./registry/defaults";
 import type { Flag, TransferTreatment } from "./uk/build";
 
 /**
@@ -21,6 +22,13 @@ export interface FixitChoice {
   treatment?: TransferTreatment;
   /** Adding the address as one of the user's wallets (re-import + recalculation). */
   linkWallet?: boolean;
+  /** Unread transactions: the user says it was a buy or sell of this token, paid for in the quote leg. */
+  event?: EventDecision;
+}
+
+export interface EventDecision {
+  kind: "buy" | "sell";
+  mint: string;
 }
 
 export interface FixitDraft {
@@ -59,8 +67,41 @@ const IN_CHOICES: FixitChoice[] = [
 
 const ONE_SOL = 1_000_000_000n;
 
+const isQuote = (mint: string) => mint === SOL || QUOTE_MINTS.has(mint);
+const short = (mint: string) => `${mint.slice(0, 4)}…${mint.slice(-4)}`;
+
+/** Net amount per asset across the user's wallets. */
+function netByMint(legs: Leg[]): Map<string, bigint> {
+  const m = new Map<string, bigint>();
+  for (const l of legs) m.set(l.mint, (m.get(l.mint) ?? 0n) + l.raw);
+  for (const [k, v] of m) if (v === 0n) m.delete(k);
+  return m;
+}
+
+/**
+ * Answers for a transaction the classifier couldn't read, built from what moved: a buy of one of the tokens
+ * that arrived when only SOL/stablecoins went out, a sell of one that left when only SOL/stablecoins came
+ * in. "Leave it out" (the default) records nothing, which is what happens to an unanswered one.
+ */
+export function unreadChoices(legs: Leg[]): FixitChoice[] {
+  const net = [...netByMint(legs)];
+  const tokensIn = net.filter(([m, v]) => !isQuote(m) && v > 0n).map(([m]) => m);
+  const tokensOut = net.filter(([m, v]) => !isQuote(m) && v < 0n).map(([m]) => m);
+  const quoteIn = net.some(([m, v]) => isQuote(m) && v > 0n);
+  const quoteOut = net.some(([m, v]) => isQuote(m) && v < 0n);
+  const out: FixitChoice[] = [];
+  if (tokensIn.length && !tokensOut.length && quoteOut && !quoteIn) {
+    tokensIn.slice(0, 3).forEach((mint, i) => out.push({ id: `buy${i}`, label: `I bought ${short(mint)}`, event: { kind: "buy", mint } }));
+  } else if (tokensOut.length && !tokensIn.length && quoteIn && !quoteOut) {
+    tokensOut.slice(0, 3).forEach((mint, i) => out.push({ id: `sell${i}`, label: `I sold ${short(mint)}`, event: { kind: "sell", mint } }));
+  }
+  out.push({ id: "leave", label: "Leave it out of my figures" });
+  return out;
+}
+
 export function buildFixit(events: ClassifiedEvent[], flags: Flag[], opts: { autoDefaultSolBelow?: bigint } = {}): FixitDraft[] {
   const threshold = opts.autoDefaultSolBelow ?? ONE_SOL;
+  const bySig = new Map(events.map((e) => [e.signature, e]));
   const groups = new Map<string, FixitDraft & { amountsBig: Map<string, bigint>; onlySol: boolean }>();
 
   for (const e of events) {
@@ -137,11 +178,20 @@ export function buildFixit(events: ClassifiedEvent[], flags: Flag[], opts: { aut
       continue;
     }
     seen.add(`${kind}|${groupKey}`);
+    const ev = kind === "unknown_event" ? bySig.get(f.signature) : undefined;
+    const choices = ev ? unreadChoices(ev.legs) : [];
     out.push({
       kind,
       groupKey,
       count: 1,
-      payload: { question, signatures: [f.signature], amounts: {}, choices: [], defaultChoice: "" },
+      payload: {
+        question: ev && choices.length > 1 ? "We couldn't tell what this transaction was. Was it one of these?" : question,
+        signatures: [f.signature],
+        amounts: ev ? Object.fromEntries([...netByMint(ev.legs)].map(([k, v]) => [k, v.toString()])) : {},
+        ...(ev?.blockTime != null ? { firstSeen: ev.blockTime, lastSeen: ev.blockTime } : {}),
+        choices,
+        defaultChoice: ev ? "leave" : "",
+      },
       autoDefault: false,
     });
   }
@@ -160,4 +210,39 @@ export function decisionsFromAnswers(
     if (choice?.treatment && /^(in|out):[^:]+$/.test(a.groupKey)) m.set(a.groupKey, choice.treatment);
   }
   return m;
+}
+
+/** Turns answered unread-transaction items into buy/sell decisions, by signature. */
+export function eventDecisionsFromAnswers(
+  answers: Array<{ kind: string; groupKey: string; choiceId: string; choices: FixitChoice[] }>,
+): Map<string, EventDecision> {
+  const m = new Map<string, EventDecision>();
+  for (const a of answers) {
+    if (a.kind !== "unknown_event") continue;
+    const choice = a.choices.find((c) => c.id === a.choiceId);
+    if (choice?.event) m.set(a.groupKey, choice.event);
+  }
+  return m;
+}
+
+/**
+ * Re-reads unread transactions the user has explained: each becomes a buy or sell of the chosen token,
+ * priced from the SOL or stablecoin leg like any other trade. Other legs stay as side legs. Pure.
+ */
+export function applyEventDecisions(events: ClassifiedEvent[], decisions: ReadonlyMap<string, EventDecision>): ClassifiedEvent[] {
+  if (!decisions.size) return events;
+  return events.map((e) => {
+    const d = e.kind === "unknown" ? decisions.get(e.signature) : undefined;
+    if (!d) return e;
+    const net = netByMint(e.legs);
+    const tokenRaw = net.get(d.mint);
+    const sign = d.kind === "buy" ? -1n : 1n; // the quote moves the other way to the token
+    const quoteMint = [SOL, ...QUOTE_MINTS.keys()].find((m) => (net.get(m) ?? 0n) * sign > 0n);
+    if (tokenRaw === undefined || (d.kind === "buy" ? tokenRaw <= 0n : tokenRaw >= 0n) || !quoteMint) return e;
+    const leg = (mint: string, raw: bigint): Leg => {
+      const first = e.legs.find((l) => l.mint === mint)!;
+      return { wallet: first.wallet, mint, raw, decimals: first.decimals };
+    };
+    return { ...e, kind: d.kind, token: leg(d.mint, tokenRaw), quote: leg(quoteMint, net.get(quoteMint)!) };
+  });
 }

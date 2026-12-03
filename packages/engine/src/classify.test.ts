@@ -241,6 +241,38 @@ describe("classify (ENG-002/003/004)", () => {
     expect(e.kind).toBe("unknown");
   });
 
+  it("reads a routed buy with a sliver of the routing token left over as a buy (0.3.0)", () => {
+    const V1 = "VaultOneAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const V2 = "VaultTwoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const e = classify(
+      tx({
+        keys: [W, ATA, ATA2, POOL, V1, V2],
+        pre: [10 * SOLL, RENT, RENT, 0, RENT, RENT],
+        post: [9 * SOLL - 5_000, RENT, RENT, SOLL, RENT, RENT],
+        preTok: [tb(1, W, MEME, 0n), tb(2, W, MEME2, 0n), tb(4, POOL, MEME2, 735_111_563n), tb(5, POOL, MEME, 821_883_604n)],
+        postTok: [tb(1, W, MEME, 9_841_678n), tb(2, W, MEME2, 2_333n), tb(4, POOL, MEME2, 784_449_918n), tb(5, POOL, MEME, 812_041_926n)],
+      }),
+      ctx(),
+    );
+    expect(e.kind).toBe("buy");
+    expect(e.token).toMatchObject({ mint: MEME, raw: 9_841_678n });
+    expect(e.legs.find((l) => l.mint === MEME2)?.raw).toBe(2_333n); // kept as a side leg
+  });
+
+  it("still asks when two tokens really were bought together", () => {
+    const e = classify(
+      tx({
+        keys: [W, ATA, ATA2, POOL],
+        pre: [10 * SOLL, RENT, RENT, 0],
+        post: [9 * SOLL - 5_000, RENT, RENT, SOLL],
+        preTok: [tb(1, W, MEME, 0n), tb(2, W, MEME2, 0n), tb(3, POOL, MEME, 100n), tb(3, POOL, MEME2, 100n)],
+        postTok: [tb(1, W, MEME, 50n), tb(2, W, MEME2, 50n), tb(3, POOL, MEME, 50n), tb(3, POOL, MEME2, 50n)],
+      }),
+      ctx(),
+    );
+    expect(e.kind).toBe("unknown");
+  });
+
   it("reads jsonParsed-style account keys", () => {
     const t = buyTx({ amount: SOLL, fee: 5_000, tip: 0, platform: 0, newAccount: false, tokens: 5n });
     t.transaction.message.accountKeys = t.transaction.message.accountKeys.map((k) => ({ pubkey: typeof k === "string" ? k : k.pubkey }));

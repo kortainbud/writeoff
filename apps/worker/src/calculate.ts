@@ -5,12 +5,14 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { Dec, ukTaxYear } from "@writeoff/shared";
 import {
+  applyEventDecisions,
   BURN_ADDRESSES,
   buildFixit,
   CLASSIFIER_VERSION,
   computeUk,
   decisionsFromAnswers,
   DEFAULT_UK_OPTIONS,
+  eventDecisionsFromAnswers,
   ENGINE_VERSION,
   estimateUkTax,
   priceEvent,
@@ -38,21 +40,24 @@ export interface CalcResult {
 const json = (v: unknown) => JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x instanceof Dec ? x.toString() : x)));
 
 /** Runs UK rules or gains-and-losses mode (FIFO) depending on `mode` (see ./mode.ts). */
-export async function calculateUk(db: Db, userId: string, events: ClassifiedEvent[], prices: PriceLookup, mode: CalcMode = UK_MODE): Promise<CalcResult> {
+export async function calculateUk(db: Db, userId: string, classified: ClassifiedEvent[], prices: PriceLookup, mode: CalcMode = UK_MODE): Promise<CalcResult> {
   // Decisions from answered fix-it items.
   const answered = await db
     .select()
     .from(fixitItems)
     .where(and(eq(fixitItems.userId, userId), inArray(fixitItems.status, ["answered", "defaulted"])));
-  const decisions = decisionsFromAnswers(
-    answered
-      .filter((i) => i.answer && typeof (i.answer as { choiceId?: unknown }).choiceId === "string")
-      .map((i) => ({
-        groupKey: i.groupKey,
-        choiceId: (i.answer as { choiceId: string }).choiceId,
-        choices: ((i.payload as { choices?: FixitChoice[] }).choices ?? []) as FixitChoice[],
-      })),
-  );
+  const answers = answered
+    .filter((i) => i.answer && typeof (i.answer as { choiceId?: unknown }).choiceId === "string")
+    .map((i) => ({
+      kind: i.kind,
+      groupKey: i.groupKey,
+      choiceId: (i.answer as { choiceId: string }).choiceId,
+      choices: ((i.payload as { choices?: FixitChoice[] }).choices ?? []) as FixitChoice[],
+    }));
+  const decisions = decisionsFromAnswers(answers);
+  // Unread transactions the user explained become buys or sells before pricing.
+  const eventDecisions = eventDecisionsFromAnswers(answers);
+  const events = applyEventDecisions(classified, eventDecisions);
   const options = { ...DEFAULT_UK_OPTIONS, transferDecisions: decisions, burnAddresses: BURN_ADDRESSES, method: mode.method };
 
   const priced = events.map((e) => ({ event: e, price: priceEvent(e, prices, STABLES, mode.timeZone) }));
@@ -78,7 +83,7 @@ export async function calculateUk(db: Db, userId: string, events: ClassifiedEven
   return db.transaction(async (tx) => {
     const [run] = await tx
       .insert(calcRuns)
-      .values({ userId, jurisdiction: mode.jurisdiction, currency: mode.currency, engineVersion: ENGINE_VERSION, classifierVersion: CLASSIFIER_VERSION, options: json({ ...options, transferDecisions: Object.fromEntries(decisions), burnAddresses: [...BURN_ADDRESSES] }) })
+      .values({ userId, jurisdiction: mode.jurisdiction, currency: mode.currency, engineVersion: ENGINE_VERSION, classifierVersion: CLASSIFIER_VERSION, options: json({ ...options, transferDecisions: Object.fromEntries(decisions), eventDecisions: Object.fromEntries(eventDecisions), burnAddresses: [...BURN_ADDRESSES] }) })
       .returning({ id: calcRuns.id });
     const runId = run!.id;
 
@@ -151,6 +156,16 @@ export async function calculateUk(db: Db, userId: string, events: ClassifiedEven
           set: { payload: sql`excluded.payload` },
         });
     }
+
+    // Unanswered questions this run no longer raises (e.g. a transaction the reader can now read) go away.
+    // Answered ones stay: they are the user's record and still feed the calculation.
+    const current = new Set(fixDrafts.map((d) => `${d.kind}|${d.groupKey}`));
+    const openRows = await tx
+      .select({ id: fixitItems.id, kind: fixitItems.kind, groupKey: fixitItems.groupKey })
+      .from(fixitItems)
+      .where(and(eq(fixitItems.userId, userId), eq(fixitItems.status, "open")));
+    const stale = openRows.filter((r) => !current.has(`${r.kind}|${r.groupKey}`)).map((r) => r.id);
+    for (let i = 0; i < stale.length; i += 1000) await tx.delete(fixitItems).where(inArray(fixitItems.id, stale.slice(i, i + 1000)));
 
     // Make this run current; drop superseded runs (no reports pin them yet).
     // One current run per user, whatever the rule set (switching country replaces the old run).

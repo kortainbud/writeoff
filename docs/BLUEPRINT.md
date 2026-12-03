@@ -299,7 +299,7 @@ sequenceDiagram
   DB-->>U: progress + done events
 ```
 
-**Fix-it (UI-FIX).** One item at a time or a list. Each item has a one-line explanation, evidence (amounts, counterparty, Solscan link), 2–4 one-click answers, and an "I'm not sure" option that applies the safe default and leaves a note in the report. The counter reads "3 things left". Answering triggers an incremental recalculation (target < 5 s).
+**Fix-it (UI-FIX).** One item at a time or a list. Each item has a one-line explanation, evidence (amounts, counterparty, Solscan link), 2–4 one-click answers, and an "I'm not sure" option that applies the safe default and leaves a note in the report. The counter reads "3 things left". Answering triggers an incremental recalculation (target < 5 s). Questions are shown in groups (possible missing wallets, SOL out, SOL in, tokens out, tokens in, couldn't read), biggest first, with size and token filters and one answer for many ticked questions. Unread transactions offer answers built from what moved: "I bought X" for each token that arrived when only SOL/stablecoins went out, "I sold X" for each that left when only SOL/stablecoins came in, and "Leave it out of my figures" (the default, which records nothing). An explained transaction is recalculated as that buy or sell, priced from its SOL or stablecoin leg; other tokens in it are side legs.
 
 **Item types (MVP):** unknown inbound SOL/token transfer (G-01) · outbound to unknown address (G-02) · possible own wallet · token-to-token swap with no price · unsupported DeFi interaction (G-16) · possible creator fee needing confirmation · large unexplained balance mismatch (reconciliation failure).
 
@@ -380,6 +380,7 @@ Format: **ID · Name** (Priority). Each block lists description, inputs → outp
 **ENG-004 · Event classification** (P0) · deps ENG-001–003
 - After removing fees and rent, net legs per tx are classified:
   - **buy**: SOL/USDC out, one token in · **sell**: token out, SOL/USDC in · **swap_token_token**: token out, token in, no quote leg · **transfer_in / transfer_out**: single leg, counterparty outside the user set · **self_transfer**: both sides inside the user set · **failed**: `meta.err` ≠ null (fee only) · **creator_fee_income**: SOL in from a registered creator-fee vault/claim instruction · **airdrop / spam**: token in with no consideration (spam rules ENG-007) · **unsupported_defi**: LP/stake/lend program interactions (registry) · **unknown**: anything else → fix-it.
+  - **Routing leftovers (classifier 0.3.0):** when more than one token moves, a token leg the user gained or lost less than 1% of, while far more of it moved through the transaction, is a side leg rather than a second asset (aggregator routes leave slivers of the intermediate token). Received leftovers are acquired at £0 cost; given-up leftovers are disposed of for £0. On stored data this turned 466 of 476 unread transactions into ordinary buys (and 6 into sells).
 - Venue label from program IDs (registry) for display only; classification never depends on venue.
 - AC: ≥99% of swap txs in the validation set auto-classified (A-01); every tx has exactly one primary class; the classification for a fixture never changes without a fixture update (snapshot test).
 

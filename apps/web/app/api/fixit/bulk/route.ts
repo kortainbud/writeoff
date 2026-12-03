@@ -10,10 +10,11 @@ import { enqueueImport } from "@/lib/queries";
 /**
  * Answer many open transfer questions with one choice (a "rule"), then recalculate once. Each item is
  * recorded exactly like a single answer (status + append-only override). Choices that link a wallet are
- * not allowed in bulk: that would add one wallet per counterparty.
+ * not allowed in bulk: that would add one wallet per counterparty. Unread transactions take only answers every
+ * ticked question shares (in practice "Leave it out"), since their buy/sell answers name a token each.
  */
 const Bulk = z.object({
-  kind: z.enum(["transfer_out", "transfer_in"]),
+  kind: z.enum(["transfer_out", "transfer_in", "unknown_event"]),
   choiceId: z.string().min(1).max(40),
   ids: z.array(z.string().uuid()).max(5000).optional(), // default: every open item of this kind
 });

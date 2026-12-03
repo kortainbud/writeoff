@@ -59,7 +59,7 @@ export interface EventRow {
   rules: string[];
 }
 export interface EventsPage { items: EventRow[]; tokens: Record<string, TokenMeta>; nextCursor: string | null }
-export interface FixitChoice { id: string; label: string; linkWallet?: boolean }
+export interface FixitChoice { id: string; label: string; linkWallet?: boolean; event?: { kind: "buy" | "sell"; mint: string } }
 export interface FixitItem {
   id: string;
   kind: string;
