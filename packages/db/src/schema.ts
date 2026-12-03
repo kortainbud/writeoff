@@ -290,9 +290,9 @@ export const events = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    signature: text("signature")
-      .notNull()
-      .references(() => transactions.signature),
+    // No foreign key to transactions: that table is no longer written (raw pages in storage are the
+    // record of each transaction; 0006).
+    signature: text("signature").notNull(),
     walletId: uuid("wallet_id").references(() => wallets.id, { onDelete: "set null" }),
     blockTime: ts("block_time"),
     kind: eventKind("kind").notNull(),

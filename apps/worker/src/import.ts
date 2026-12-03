@@ -9,7 +9,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { CLASSIFIER_VERSION, priceEvent, QUOTE_MINTS } from "@writeoff/engine";
 import { fetchHistory, type HeliusClient, type RawPageStore } from "@writeoff/chain";
-import { chainWallets, eventLegs, events, importJobs, rawPages, tokens, transactions, wallets, type createDb } from "@writeoff/db";
+import { chainWallets, eventLegs, events, importJobs, rawPages, tokens, wallets, type createDb } from "@writeoff/db";
 import { calculateUk, type CalcResult } from "./calculate";
 import { calcModeFor } from "./mode";
 import { loadClassified, loadPrices } from "./load";
@@ -84,7 +84,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
       const afterSlot = cw?.lastSlot != null ? Number(cw.lastSlot) : undefined;
       for await (const page of fetchHistory(helius, w.address, afterSlot !== undefined ? { afterSlot } : {})) {
         const stored = await store.put(page);
-        const [row] = await db
+        await db
           .insert(rawPages)
           .values({
             address: w.address,
@@ -95,21 +95,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
             bytes: stored.bytes,
             sha256: stored.sha256,
           })
-          .onConflictDoUpdate({ target: [rawPages.address, rawPages.slotFrom], set: { slotTo: BigInt(page.lastSlot), objectKey: stored.objectKey, txCount: stored.txCount, bytes: stored.bytes, sha256: stored.sha256, fetchedAt: new Date() } })
-          .returning({ id: rawPages.id });
-        const txRows = page.transactions.map((t) => ({
-          signature: t.transaction.signatures[0]!,
-          slot: BigInt(t.slot),
-          blockTime: t.blockTime != null ? new Date(t.blockTime * 1000) : null,
-          feeLamports: BigInt(t.meta?.fee ?? 0),
-          failed: t.meta?.err != null,
-          feePayer: typeof t.transaction.message.accountKeys[0] === "string" ? t.transaction.message.accountKeys[0] : t.transaction.message.accountKeys[0]!.pubkey,
-          version: String(t.version ?? "legacy"),
-          rawPageId: row!.id,
-        }));
-        for (let i = 0; i < txRows.length; i += 1000) {
-          await db.insert(transactions).values(txRows.slice(i, i + 1000)).onConflictDoNothing();
-        }
+          .onConflictDoUpdate({ target: [rawPages.address, rawPages.slotFrom], set: { slotTo: BigInt(page.lastSlot), objectKey: stored.objectKey, txCount: stored.txCount, bytes: stored.bytes, sha256: stored.sha256, fetchedAt: new Date() } });
         await db
           .update(chainWallets)
           .set({ lastSlot: BigInt(page.lastSlot), lastFetchedAt: new Date(), txCount: sql`${chainWallets.txCount} + ${page.transactions.length}` })

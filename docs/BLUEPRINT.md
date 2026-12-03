@@ -776,6 +776,8 @@ Types: `uuid` PKs (v7, time-ordered) unless noted; `ts` = timestamptz; amounts p
 
 > **3 Dec 2026, migration 0005:** index `event_legs(event_id)`. The `events → event_legs` cascade needs it: without it, replacing a 143k-event user's events exceeded the 2-minute statement timeout. Deletes also remove legs by `user_id` first.
 
+> **3 Dec 2026, migration 0006:** `events.signature` no longer has a foreign key to `transactions`, and the worker no longer writes `transactions` (it was never read; 832k rows, 348 MB). The raw pages in storage (`raw_pages` + bucket `raw-tx`) remain the record of every transaction. The table and its RLS policy are kept, empty (cleared with founder approval, 3 Dec 2026).
+
 ### 7.4 Data flow
 
 ```mermaid
