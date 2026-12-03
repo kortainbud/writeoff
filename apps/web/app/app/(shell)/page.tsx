@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useAppHref } from "@/components/shell";
 import { DotBar, DotColumnChart, DotMeter, DotRing } from "@/components/dots";
 import { Halftone } from "@/components/landing/halftone";
+import type { IconKey } from "@/components/landing/icons";
+import { PixelIcon } from "@/components/pixel-icon";
 import { feesLamports, legText, mainLeg, metaFor, SideBadge } from "@/components/trade-bits";
 import { Band, ButtonLink, EmptyState, Figure, KeyChip, Skeleton, TokenBadge } from "@/components/ui";
 import { useEvents, useMe, useSummary, useYearParam } from "@/lib/client/hooks";
@@ -107,6 +109,13 @@ export default function Dashboard() {
                 value={<span className="num">{sol(f.feesLamports, BigInt(f.feesLamports) < 1_000_000_000n ? 4 : 2)}<span className="ml-1 text-base text-stone-500">SOL</span></span>} sub="network, priority, tips" />
             </div>
 
+            {/* Is the history complete, and what did it cost: the tools behind the figures. */}
+            <div className="grid gap-2 md:grid-cols-3">
+              <ToolTile href={href("/app/checks")} icon="report" title="Balance check" body="Compare your trades with what each wallet holds on the chain." />
+              <ToolTile href={href("/app/tokens")} icon="swap" title="Token ledgers" body="Every movement and running balance, token by token." />
+              <ToolTile href={href("/app/costs")} icon="coin" title="Fees and costs" body={`${sol(f.feesLamports, BigInt(f.feesLamports) < 1_000_000_000n ? 4 : 2)} SOL in fees this year, by type and month.`} />
+            </div>
+
             <div className="grid gap-2 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
               <Card title="Profit and loss" sub={`Running total of realised gains, ${yearLabel(year)}`} mark="#ADEDA5">
                 {s.pnlSeries && s.pnlSeries.length > 1 ? <DotColumnChart series={s.pnlSeries} height={220} /> : <EmptyState title="Not enough sales to chart yet" />}
@@ -141,6 +150,22 @@ export default function Dashboard() {
         </>
       )}
     </>
+  );
+}
+
+function ToolTile({ href, icon, title, body }: { href: string; icon: IconKey; title: string; body: string }) {
+  return (
+    <Link href={href} data-pixel-hover className="lc-card group flex items-center gap-4 p-5 transition-colors hover:bg-white/[0.03]">
+      <span className="grid size-14 shrink-0 place-items-center rounded-lg border border-white/10 bg-black/30">
+        <PixelIcon name={icon} size={36} />
+      </span>
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-[16px] font-semibold tracking-tight text-(--lc-main)">
+          {title} <span className="text-(--lc-muted) transition-transform group-hover:translate-x-0.5" aria-hidden>→</span>
+        </span>
+        <span className="mt-0.5 block text-[13px] leading-snug text-(--lc-muted)">{body}</span>
+      </span>
+    </Link>
   );
 }
 

@@ -37,7 +37,14 @@ export function WalletSignIn({ className = "lc-btn lc-btn-dark px-4 py-2 text-sm
       await w.provider.connect();
       const address = w.provider.publicKey?.toBase58();
       if (!address || !w.provider.signMessage) throw new Error("This wallet can't sign messages. Try Phantom, Solflare or Backpack.");
-      const { error: err } = await supabaseBrowser().auth.signInWithWeb3({ chain: "solana", statement: STATEMENT, wallet: forSupabase(w.provider) });
+      const { error: err } = await supabaseBrowser().auth.signInWithWeb3({
+        chain: "solana",
+        statement: STATEMENT,
+        wallet: forSupabase(w.provider),
+        // Sign for the site's home URL, not the current page: Supabase checks the URI against its
+        // allowed Redirect URLs, and the origin matches whether or not the entry ends in /**.
+        options: { url: `${window.location.origin}/` },
+      });
       if (err) throw new Error(err.message.includes("not enabled") ? "Wallet sign-in isn't switched on yet." : "The signature wasn't accepted. Try again.");
       const { jobId } = await api<{ jobId: string }>("/api/account/claim", {
         method: "POST",

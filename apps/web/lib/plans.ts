@@ -15,7 +15,7 @@ export interface Plan {
 }
 
 export const PLANS: Plan[] = [
-  { id: "free", name: "Free", gbp: 0, usd: 0, limit: null, limitLabel: "Any wallet, no limit", includes: ["Every gain and loss", "Tax estimate (UK)", "Fix-it questions"] },
+  { id: "free", name: "Free", gbp: 0, usd: 0, limit: null, limitLabel: "Any wallet, no limit", includes: ["Every gain and loss", "Tax estimate (UK)", "Balance check and token ledgers", "Fees, filters and Fix-it"] },
   { id: "standard", name: "Standard", gbp: 29, usd: 39, limit: 10000, limitLabel: "Up to 10,000 swaps", includes: ["Download your tax report", "Saved to your wallet sign-in"] },
   { id: "trencher", name: "Trencher", gbp: 59, usd: 79, limit: 50000, limitLabel: "Up to 50,000 swaps", includes: ["Everything in Standard", "Accountant pack and share link"] },
   { id: "unlimited", name: "Unlimited", gbp: 99, usd: 129, limit: null, limitLabel: "No limit", includes: ["Everything in Trencher", "Previous years", "Priority support"] },

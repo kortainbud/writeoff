@@ -1,3 +1,5 @@
+import type { IconKey } from "@/components/landing/icons";
+
 /** Marketing-site structure: footer columns, product list and contact addresses. */
 
 export interface Product {
@@ -5,13 +7,14 @@ export interface Product {
   name: string;
   /** One line for menus and cards. */
   line: string;
+  /** Pixel icon shown in the Products menu and on the product page. */
+  icon: IconKey;
 }
 
 export const PRODUCTS: Product[] = [
-  { slug: "crypto-tax-calculator", name: "Crypto tax calculator", line: "Tax figures for every Solana wallet you trade from" },
-  { slug: "memecoin-tax-calculator", name: "Memecoin tax calculator", line: "pump.fun and new tokens priced from the trade itself" },
-  { slug: "portfolio-tracker", name: "Memecoin portfolio tracker", line: "What you hold, what you paid and what you made, per token" },
-  { slug: "profit-calculator", name: "Memecoin profit calculator", line: "Real profit per trade and per token, after fees" },
+  { slug: "memecoin-tax-calculator", name: "Memecoin tax calculator", line: "Work out the tax on your trades, or get it from your wallets", icon: "report" },
+  { slug: "profit-calculator", name: "Memecoin profit calculator", line: "Real profit on a trade after every fee and tip", icon: "coin" },
+  { slug: "portfolio-tracker", name: "Memecoin portfolio tracker", line: "What you hold, what you paid and what you made, per token", icon: "wallet" },
 ];
 
 export const FOOTER: { title: string; links: [string, string][] }[] = [
