@@ -21,6 +21,11 @@ export const PLANS: Plan[] = [
   { id: "unlimited", name: "Unlimited", gbp: 99, usd: 129, limit: null, limitLabel: "No limit", includes: ["Everything in Trencher", "Previous years", "Priority support"] },
 ];
 
+/** Paid plan ids, for ?plan= on checkout. */
+export const PAID_IDS = ["standard", "trencher", "unlimited"] as const;
+/** Session storage key: the plan picked on the pricing page, applied at checkout. */
+export const PLAN_KEY = "writeoff:plan";
+
 export function recommendedPlan(swaps: number): Plan {
   return PLANS.slice(1).find((p) => p.limit === null || swaps <= p.limit)!;
 }

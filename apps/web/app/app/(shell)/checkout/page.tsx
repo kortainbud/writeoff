@@ -1,11 +1,12 @@
 "use client";
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { useEffect, useState } from "react";
 import { Button, PageHead, Segmented, cx } from "@/components/ui";
 import { useMe, useSummary, useYearParam } from "@/lib/client/hooks";
 import { WalletSignIn } from "@/components/wallet-signin";
 import { count, yearLabel } from "@/lib/format";
-import { PLANS, recommendedPlan, type Plan } from "@/lib/plans";
+import { PAID_IDS, PLAN_KEY, PLANS, recommendedPlan } from "@/lib/plans";
 
 /** Checkout (UI-CHK): plan picked from the swap count; card or USDC/SOL. Payments aren't wired yet. */
 export default function Checkout() {
@@ -15,8 +16,16 @@ export default function Checkout() {
   const { data: me } = useMe();
   const swaps = s?.figures?.swaps ?? 0;
   const rec = recommendedPlan(swaps);
-  const [pick, setPick] = useState<Plan["id"] | null>(null);
-  const chosen = PLANS.find((p) => p.id === (pick ?? rec.id))!;
+  // ?plan= from the pricing page; otherwise the plan remembered from it this session (PLAN_KEY).
+  const [pick, setPick] = useQueryState("plan", parseAsStringLiteral(PAID_IDS));
+  useEffect(() => {
+    if (pick) return;
+    const saved = sessionStorage.getItem(PLAN_KEY);
+    if (saved && (PAID_IDS as readonly string[]).includes(saved)) void setPick(saved as (typeof PAID_IDS)[number]);
+  }, [pick, setPick]);
+  // A remembered plan that doesn't cover this year's swaps falls back to the one that does.
+  const picked = PLANS.find((p) => p.id === pick && (p.limit === null || swaps <= p.limit));
+  const chosen = picked ?? rec;
   const [method, setMethod] = useState<"card" | "crypto">("card");
 
   if (isLoading) return <div aria-busy><PageHead title="Get your report" lead="Loading…" /><section className="lc-fill"><div className="h-96 rounded-xl bg-neutral-900" /></section></div>;
@@ -52,7 +61,7 @@ export default function Checkout() {
                   role="radio"
                   aria-checked={on}
                   disabled={!fits}
-                  onClick={() => setPick(p.id)}
+                  onClick={() => void setPick(p.id as (typeof PAID_IDS)[number])}
                   className={cx(
                     "flex flex-col bg-neutral-900 p-6 text-left transition-colors duration-200",
                     on ? "bg-[#1f2a1c] shadow-[inset_0_0_0_1px_#a7e68f]" : "hover:bg-white/[0.03]",

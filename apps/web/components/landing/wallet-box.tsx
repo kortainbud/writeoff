@@ -32,7 +32,7 @@ export function WalletBox({ autoFocus = false, label = "See what I owe" }: { aut
       <label htmlFor="hero-wallet" className="sr-only">
         Solana wallet address
       </label>
-      <div className="flex flex-col gap-2 rounded-2xl border border-line-strong bg-panel p-2 transition-colors focus-within:border-faint sm:flex-row sm:items-center sm:rounded-full sm:pl-5">
+      <div className="flex flex-col gap-2 rounded-xl border border-line-strong bg-panel p-2 transition-colors focus-within:border-faint sm:flex-row sm:items-center sm:pl-4">
         <input
           id="hero-wallet"
           value={text}
@@ -52,7 +52,7 @@ export function WalletBox({ autoFocus = false, label = "See what I owe" }: { aut
           {label} <ArrowRight size={16} aria-hidden />
         </Button>
       </div>
-      <p id="hero-wallet-error" role="alert" className="mt-2 min-h-5 pl-2 text-[13px] text-loss sm:pl-5">
+      <p id="hero-wallet-error" role="alert" className="mt-2 min-h-5 pl-2 text-[13px] text-loss sm:pl-4">
         {error}
       </p>
     </form>
