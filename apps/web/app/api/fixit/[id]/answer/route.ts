@@ -31,7 +31,7 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
     if (choice.linkWallet && payload.counterparty) {
       if (isAnonymous) {
         const existing = await tx.select({ id: wallets.id }).from(wallets).where(eq(wallets.userId, userId));
-        if (existing.length >= 3) throw new AppError("WALLET_LIMIT", "The free preview takes up to 3 wallets. Sign in to link more.");
+        if (existing.length >= 3) throw new AppError("WALLET_LIMIT", "Without signing in you can check up to 3 wallets. Sign in with your wallet to link more.");
       }
       await tx.insert(wallets).values({ userId, address: payload.counterparty, source: "suggestion" }).onConflictDoNothing();
       linked = payload.counterparty;

@@ -18,10 +18,13 @@ export const GET = route(async (req) => {
     .from(fixitItems)
     .where(eq(fixitItems.userId, userId))
     .groupBy(fixitItems.status);
-  const mints = rows.flatMap((i) => Object.keys((i.payload as { amounts?: Record<string, string> }).amounts ?? {}));
+  const mints = rows.flatMap((i) => [
+    ...Object.keys((i.payload as { amounts?: Record<string, string> }).amounts ?? {}),
+    ...(i.kind === "sold_more_than_bought" ? [i.groupKey] : []),
+  ]);
   return ok({
     tokens: await tokenMeta(mints),
-    items: rows.map((i) => ({ id: i.id, kind: i.kind, status: i.status, payload: i.payload, answer: i.answer })),
+    items: rows.map((i) => ({ id: i.id, kind: i.kind, groupKey: i.groupKey, status: i.status, payload: i.payload, answer: i.answer })),
     counts: Object.fromEntries(counts.map((c) => [c.status, c.n])),
   });
 });

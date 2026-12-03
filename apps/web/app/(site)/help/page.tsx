@@ -9,7 +9,7 @@ const TOPICS: { title: string; qa: [string, string][] }[] = [
   {
     title: "Getting started",
     qa: [
-      ["Do I need an account?", "No. Paste your wallets on the start page and you get a free preview. Sign in only to save, pay or share."],
+      ["Do I need an account?", "No. Paste any wallet on the start page and see every figure free. Sign in with your wallet to save it, share it or download the report."],
       ["Which wallets should I add?", "Every wallet you trade from: your main wallet, trading-terminal wallets and burners. Transfers between them are ignored, so adding them all gives the right figures."],
       ["Do you need my keys?", "Never. Writeoff only reads public transaction history from your wallet addresses."],
       ["How long does an import take?", "Most wallets take a minute or two. Very active wallets with tens of thousands of transactions take a few minutes."],

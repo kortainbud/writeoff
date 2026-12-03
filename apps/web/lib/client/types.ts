@@ -63,6 +63,8 @@ export interface FixitChoice { id: string; label: string; linkWallet?: boolean }
 export interface FixitItem {
   id: string;
   kind: string;
+  /** Asset mint for "sold_more_than_bought"; counterparty or signature for other kinds. */
+  groupKey: string;
   status: string;
   payload: {
     question: string;

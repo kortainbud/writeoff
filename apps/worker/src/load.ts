@@ -17,12 +17,19 @@ export async function loadClassified(db: Db, store: RawPageStore, userId: string
   const addresses = userWallets.map((w) => w.address);
   const pages = addresses.length ? await db.select().from(rawPages).where(inArray(rawPages.address, addresses)) : [];
   const bySig = new Map<string, RawTx & { transactionIndex?: number }>();
-  for (const p of pages) {
-    for (const t of (await store.get(p.objectKey)) as (RawTx & { transactionIndex?: number })[]) {
-      const sig = t.transaction.signatures[0];
-      if (sig && !bySig.has(sig)) bySig.set(sig, t);
+  // Download pages 8 at a time (one at a time took minutes for 100k+ transaction wallets). Order
+  // doesn't matter here: duplicates are identical and everything is sorted by slot below.
+  let next = 0;
+  const worker = async () => {
+    while (next < pages.length) {
+      const p = pages[next++]!;
+      for (const t of (await store.get(p.objectKey)) as (RawTx & { transactionIndex?: number })[]) {
+        const sig = t.transaction.signatures[0];
+        if (sig && !bySig.has(sig)) bySig.set(sig, t);
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, pages.length) }, worker));
   const ordered = [...bySig.values()].sort((a, b) => a.slot - b.slot || (a.transactionIndex ?? 0) - (b.transactionIndex ?? 0));
   const ctx = {
     userWallets: new Set(addresses),

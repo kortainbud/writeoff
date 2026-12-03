@@ -127,8 +127,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               </>
             ) : (
               <>
-                <span className="md:hidden"><b className="font-bold">Free preview:</b> no sign-up ⟶</span>
-                <span className="max-md:hidden"><b className="font-bold">Free preview:</b> see every memecoin gain and loss, no sign-up ⟶</span>
+                <span className="md:hidden"><b className="font-bold">Free:</b> check any wallet ⟶</span>
+                <span className="max-md:hidden"><b className="font-bold">Free:</b> every memecoin gain and loss, for any wallet, no sign-up ⟶</span>
               </>
             )}
           </span>
@@ -178,7 +178,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                     <Link href="/app/start" className="lc-btn lc-btn-light">Paste your wallets <K k="S" /></Link>
                     <a href="#pricing" className="lc-btn lc-btn-outline-light">Pricing <K k="P" /></a>
                   </div>
-                  <p className="mt-5 text-sm text-white/70">Free to check. No sign-up, no keys, one flat price to download.</p>
+                  <p className="mt-5 text-sm text-white/70">Free to check, no sign-up. Sign in with your wallet to save it. Pay only to download the report.</p>
                 </div>
                 <HeroTiles />
               </div>
@@ -424,7 +424,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                 </h2>
                 <div className="flex shrink-0 flex-col items-end gap-3 max-md:items-start">
                   <Link href="/app/start" className="lc-btn lc-btn-light">See your number first</Link>
-                  <p className="text-right text-sm text-stone-400 max-md:text-left">The preview is free.<br />Pay only for the report.</p>
+                  <p className="text-right text-sm text-stone-400 max-md:text-left">Checking is free.<br />Pay only for the report.</p>
                 </div>
               </div>
               <div className="mt-14 grid gap-px overflow-hidden rounded-xl border border-white/15 bg-white/15 sm:grid-cols-2 lg:grid-cols-4 max-sm:mt-6">
@@ -475,7 +475,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <div className="relative z-10 max-w-2xl">
                 <h2 className="lc-h4 text-white">
                   See what you owe before you pay anything.{" "}
-                  <span className="text-stone-400">Paste a wallet and get your tax estimate free, with no sign-up.</span>
+                  <span className="text-stone-400">Paste a wallet and see every figure free, with no sign-up.</span>
                 </h2>
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   <Link href="/app/start" className="lc-btn lc-btn-green">Paste your wallets <K k="S" /></Link>

@@ -4,7 +4,7 @@ import { localeFor } from "@/lib/locale";
 import { PLANS } from "@/lib/plans";
 import { Closing, Hero } from "../blocks";
 
-export const metadata: Metadata = { title: "Pricing", description: "One flat price per tax year, however many swaps. The preview is free." };
+export const metadata: Metadata = { title: "Pricing", description: "One flat price per tax year, however many swaps. Checking any wallet is free." };
 
 export default async function Pricing({ searchParams }: { searchParams: Promise<{ cc?: string }> }) {
   const loc = localeFor((await searchParams).cc ?? (await headers()).get("x-vercel-ip-country"));
@@ -14,7 +14,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
       <Hero
         tag="pricing"
         title="One price per tax year, however many swaps."
-        lead="Check your figures free. Pay once for the year's report, by card or in USDC or SOL. We recommend the plan from your swap count, so you never guess."
+        lead="Checking any wallet is free: every gain, loss and figure. Sign in with your wallet to save it, and pay once for the year's report, by card or in USDC or SOL."
         cta={false}
       />
       <section className="lc-fill">
@@ -40,7 +40,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           Swaps are trades only. Transfers, deposits and failed transactions don&apos;t count towards your plan. Payments open before launch.
         </p>
       </section>
-      <Closing title="See your number first." sub="The preview is free and shows which plan fits." />
+      <Closing title="See your number first." sub="Checking is free and shows which plan fits." />
     </>
   );
 }

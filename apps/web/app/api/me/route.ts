@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { modeFor } from "@writeoff/shared";
-import { fixitItems, users, wallets } from "@writeoff/db";
+import { eventLegs, fixitItems, users, wallets } from "@writeoff/db";
 import { body, ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
 import { activeJob, enqueueImport } from "@/lib/queries";
@@ -65,7 +65,12 @@ const Delete = z.object({ confirm: z.literal("delete") });
 export const DELETE = route(async (req) => {
   const { userId } = await requireUser(req);
   await body(req, Delete);
-  await db.delete(users).where(eq(users.id, userId));
+  // Legs first by user (indexed): cascading them through events has no event_id index and times out
+  // for heavy wallets. Everything else cascades from users.
+  await db.transaction(async (tx) => {
+    await tx.delete(eventLegs).where(eq(eventLegs.userId, userId));
+    await tx.delete(users).where(eq(users.id, userId));
+  });
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
   return ok({ deleted: true }, 202);

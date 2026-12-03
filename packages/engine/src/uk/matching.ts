@@ -34,7 +34,7 @@ export interface Removal {
 }
 
 /** UK share-matching rules, plus "fifo" for gains-and-losses mode (see ../fifo.ts). */
-export type MatchRule = "same_day" | "thirty_day" | "s104" | "fifo";
+export type MatchRule = "same_day" | "thirty_day" | "s104" | "fifo" | "lifo" | "hifo";
 
 export interface Match {
   rule: MatchRule;

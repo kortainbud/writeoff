@@ -33,7 +33,7 @@ const CONTENT: Record<string, Content> = {
       ["Every trade is priced and matched", "Each sale is matched with the buys it came from and priced at the minute it happened."],
       ["Download your figures", "One report for your tax return or your accountant, with every sale explained."],
     ],
-    closing: ["See your figures before you pay.", "The preview is free and needs no sign-up."],
+    closing: ["See your figures before you pay.", "Checking is free and needs no sign-up."],
   },
   "memecoin-tax-calculator": {
     tag: "memecoin tax calculator",
@@ -50,7 +50,7 @@ const CONTENT: Record<string, Content> = {
       ["Answer anything it can't decide", "Most people have few or no questions. Each one is a click."],
       ["Get your tax figures", "Every disposal listed with how it was matched, ready to file or hand over."],
     ],
-    closing: ["One flat price, however many swaps.", "See your number first, free."],
+    closing: ["One flat price, however many swaps.", "Check it free, pay only for the report."],
   },
   "portfolio-tracker": {
     tag: "memecoin portfolio tracker",
@@ -78,7 +78,7 @@ const CONTENT: Record<string, Content> = {
       { tag: "Fees counted", color: "#01B39F", art: "orbits", body: "Priority fees and Jito tips add up fast. They are counted as costs, so the profit you see is the profit you kept." },
     ],
     steps: [
-      ["Paste your wallets", "No sign-up for the preview."],
+      ["Paste your wallets", "Free, with no sign-up."],
       ["Every trade priced", "In your currency, at the minute it happened."],
       ["See your real profit", "By trade, by token and for the year."],
     ],

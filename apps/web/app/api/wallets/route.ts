@@ -25,7 +25,7 @@ export const POST = route(async (req) => {
   const fresh = valid.filter((a) => !known.has(a));
   const limit = isAnonymous ? LIMITS.anonymous : LIMITS.owner;
   if (known.size + fresh.length > limit) {
-    throw new AppError("WALLET_LIMIT", isAnonymous ? `The free preview takes up to ${limit} wallets. Sign in to add more.` : `Up to ${limit} wallets per account.`);
+    throw new AppError("WALLET_LIMIT", isAnonymous ? `Without signing in you can check up to ${limit} wallets. Sign in with your wallet to add more.` : `Up to ${limit} wallets per account.`);
   }
   if (fresh.length) await db.insert(wallets).values(fresh.map((address) => ({ userId, address, source: "pasted" as const }))).onConflictDoNothing();
   const rows = await db.select().from(wallets).where(and(eq(wallets.userId, userId)));

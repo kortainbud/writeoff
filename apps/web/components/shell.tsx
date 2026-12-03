@@ -1,11 +1,12 @@
 "use client";
 import { BrandMark } from "@/components/brand";
 import * as Popover from "@radix-ui/react-popover";
-import { ChevronDown, FileText, LayoutGrid, ListChecks, Menu, Coins, Settings, Rows3, Plus } from "lucide-react";
+import { ChevronDown, FileText, LayoutGrid, ListChecks, Menu, Coins, Settings, Rows3, Plus, Receipt, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Address, KeyChip, Tip, cx } from "@/components/ui";
+import { WalletSignIn } from "@/components/wallet-signin";
 import { useMe, useSummary, useYearParam } from "@/lib/client/hooks";
 import { setDisplayCurrency, yearLabel } from "@/lib/format";
 
@@ -14,6 +15,8 @@ const NAV = [
   { href: "/app/trades", label: "Trades", icon: Rows3 },
   { href: "/app/tokens", label: "Tokens", icon: Coins },
   { href: "/app/fix", label: "Fix-it", icon: ListChecks },
+  { href: "/app/checks", label: "Checks", icon: ShieldCheck },
+  { href: "/app/costs", label: "Costs", icon: Receipt },
   { href: "/app/report", label: "Report", icon: FileText },
   { href: "/app/settings", label: "Settings", icon: Settings },
 ];
@@ -97,6 +100,7 @@ export function Mark({ className = "h-8 w-8" }: { className?: string }) {
 /** Same markup as the landing page's .lc-nav: wordmark, text links, one light button with a key chip. */
 function TopNav({ fixCount }: { fixCount: number }) {
   const href = useAppHref();
+  const { data: me } = useMe();
   const pathname = usePathname();
   // Always shown, same place on every page. On the report page it jumps to the downloads card instead of reloading.
   const onReport = pathname.startsWith("/app/report");
@@ -124,6 +128,7 @@ function TopNav({ fixCount }: { fixCount: number }) {
               );
             })}
           </div>
+          {me?.isAnonymous ? <WalletSignIn className="lc-btn lc-btn-outline px-4 py-2 text-sm max-sm:hidden" /> : null}
           <Link href={onReport ? "#downloads" : href("/app/report")} className="lc-btn lc-btn-dark px-4 py-2 text-sm max-sm:px-3">
             Download report <KeyChip>D</KeyChip>
           </Link>
@@ -235,7 +240,7 @@ function MobileTabs({ fixCount }: { fixCount: number }) {
     { href: "/app/fix", label: "Fix-it", icon: ListChecks },
     { href: "/app/report", label: "Report", icon: FileText },
   ];
-  const moreActive = ["/app/trades", "/app/tokens", "/app/settings"].some((p) => pathname.startsWith(p));
+  const moreActive = ["/app/trades", "/app/tokens", "/app/checks", "/app/costs", "/app/settings"].some((p) => pathname.startsWith(p));
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-[#0c0a09]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Main">
       {tabs.map((t) => {
@@ -258,6 +263,8 @@ function MobileTabs({ fixCount }: { fixCount: number }) {
             {[
               { href: "/app/trades", label: "Trades", icon: Rows3 },
               { href: "/app/tokens", label: "Tokens", icon: Coins },
+              { href: "/app/checks", label: "Checks", icon: ShieldCheck },
+              { href: "/app/costs", label: "Costs", icon: Receipt },
               { href: "/app/settings", label: "Settings", icon: Settings },
             ].map((t) => (
               <Popover.Close asChild key={t.href}>

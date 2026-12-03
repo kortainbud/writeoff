@@ -20,7 +20,7 @@ export default function About() {
           { tag: "One fair price", color: "#01B39F", art: "orbits", body: "Heavy traders shouldn't pay more per trade than everyone else. One price per tax year, and you see your figures before you pay." },
         ]}
       />
-      <Closing title="Try it on your own wallets." sub="The preview is free and needs no sign-up." />
+      <Closing title="Try it on your own wallets." sub="Checking is free and needs no sign-up." />
     </>
   );
 }

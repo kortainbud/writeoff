@@ -774,6 +774,8 @@ Types: `uuid` PKs (v7, time-ordered) unless noted; `ts` = timestamptz; amounts p
 - One current calculation per user regardless of rule set; changing country recalculates.
 - No new tables, so RLS is unchanged (new columns are covered by the existing table policies).
 
+> **3 Dec 2026, migration 0005:** index `event_legs(event_id)`. The `events → event_legs` cascade needs it: without it, replacing a 143k-event user's events exceeded the 2-minute statement timeout. Deletes also remove legs by `user_id` first.
+
 ### 7.4 Data flow
 
 ```mermaid

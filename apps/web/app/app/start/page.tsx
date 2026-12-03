@@ -140,10 +140,10 @@ export default function Start() {
                     <span className="font-mono text-sm text-white/60">{total} of {limit} wallets</span>
                   </div>
                   <p role="alert" className="mt-4 min-h-5 text-sm text-[#ff8a8c]">
-                    {error ?? (total > limit ? `The free preview takes up to ${limit} wallets.` : invalid.length ? "Fix or remove the lines marked in red." : "")}
+                    {error ?? (total > limit ? `Without signing in you can check up to ${limit} wallets.` : invalid.length ? "Fix or remove the lines marked in red." : "")}
                   </p>
                   <p className="text-sm text-white/60">
-                    {me?.isAnonymous !== false ? "No sign-up for the preview. Sign in later to add up to 50 wallets." : "We only read public transaction history."}
+                    {me?.isAnonymous !== false ? "Free, no sign-up. Sign in with your wallet later to save it and add up to 50 wallets." : "We only read public transaction history."}
                   </p>
                 </div>
               </div>

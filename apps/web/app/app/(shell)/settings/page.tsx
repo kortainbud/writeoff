@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Address, Button, ButtonLink, PageHead, Skeleton } from "@/components/ui";
 import { CountrySelect, currencyOf, modeNote } from "@/components/country-select";
+import { WalletSignIn } from "@/components/wallet-signin";
 import { api, ApiError } from "@/lib/client/api";
 import { useInvalidateCalc, useMe } from "@/lib/client/hooks";
 import type { Wallet } from "@/lib/client/types";
@@ -31,10 +32,15 @@ export default function Settings() {
         </div>
       </Group>
 
-      <Group title="Account" body="How long we keep your data.">
-        <p className="py-5 text-base text-(--lc-subtle)">
-          {me.isAnonymous ? "You're using the free preview, with no email or name. Your data stays until you delete it below. Signing in with a wallet is coming before launch." : "Signed in."}
-        </p>
+      <Group title="Account" body="Sign in with your wallet to save, share and download.">
+        {me.isAnonymous ? (
+          <div className="flex flex-col items-start gap-4 py-5">
+            <p className="text-base text-(--lc-subtle)">You&apos;re not signed in. Checking wallets is free, but to keep these figures and download your report, sign in with the wallet you trade from. The wallets you&apos;ve added come with you.</p>
+            <WalletSignIn />
+          </div>
+        ) : (
+          <p className="py-5 text-base text-(--lc-subtle)">Signed in with your wallet.</p>
+        )}
       </Group>
 
       <Group title="Danger zone" body="Permanent. There is no undo.">

@@ -337,7 +337,12 @@ export const eventLegs = pgTable(
     amountRaw: rawAmount("amount_raw").notNull(),
     decimals: smallint("decimals").notNull(),
   },
-  (t) => [index("event_legs_user_mint").on(t.userId, t.mint, t.eventId), ownRows("event_legs", "select")],
+  (t) => [
+    index("event_legs_user_mint").on(t.userId, t.mint, t.eventId),
+    // Needed by the events → event_legs cascade: without it, deleting a heavy user's events times out.
+    index("event_legs_event").on(t.eventId),
+    ownRows("event_legs", "select"),
+  ],
 ).enableRLS();
 
 // ── Calculations and the fix-it queue (migration 0002) ───────────────────────

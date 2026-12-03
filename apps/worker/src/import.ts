@@ -132,6 +132,7 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     counters.feesLamports = classified.reduce((a, e) => a + e.fees.base + e.fees.priority + e.fees.jitoTip + e.fees.platform, 0n).toString();
     lap("reading");
     await saveTokenMeta(db, helius, classified, log);
+    lap("token-meta");
     await save("pricing");
 
     // ── pricing ───────────────────────────────────────────────────────────
@@ -144,6 +145,9 @@ export async function runImport(deps: ImportDeps, jobId: string): Promise<Import
     const walletIdByAddress = new Map(userWallets.map((w) => [w.address, w.id]));
     let priced = 0;
     await db.transaction(async (tx) => {
+      // Legs first, by user (indexed). Letting the events delete cascade to legs looks each event's legs up
+      // without an index on event_id, which timed out for wallets with 100k+ events.
+      await tx.delete(eventLegs).where(eq(eventLegs.userId, job.userId));
       await tx.delete(events).where(eq(events.userId, job.userId));
       const rows = classified.map((e) => {
         const p = priceEvent(e, lookup, STABLES, mode.timeZone);

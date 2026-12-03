@@ -31,9 +31,74 @@ interface Lot {
   day: string;
   qty: bigint; // remaining
   cost: Dec; // remaining
+  unit: Dec; // cost per base unit; unchanged by partial use (costs are taken pro rata)
+  seq: number; // insertion order, for stable tie-breaks
+}
+
+/** Lot order for "gains and losses" mode: oldest first, newest first, or highest cost per unit first. */
+export type LotMethod = "fifo" | "lifo" | "hifo";
+
+/** Picks the next lot to use. FIFO: queue; LIFO: stack; HIFO: max-heap on unit cost (ties: oldest). */
+class LotBook {
+  private items: Lot[] = [];
+  private head = 0;
+  constructor(private readonly method: LotMethod) {}
+  private before(a: Lot, b: Lot): boolean {
+    const c = a.unit.cmp(b.unit);
+    return c > 0 || (c === 0 && a.seq < b.seq);
+  }
+  push(l: Lot): void {
+    this.items.push(l);
+    if (this.method !== "hifo") return;
+    let i = this.items.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (!this.before(this.items[i]!, this.items[p]!)) break;
+      [this.items[i], this.items[p]] = [this.items[p]!, this.items[i]!];
+      i = p;
+    }
+  }
+  peek(): Lot | undefined {
+    if (this.method === "fifo") return this.items[this.head];
+    if (this.method === "lifo") return this.items[this.items.length - 1];
+    return this.items[0];
+  }
+  /** Removes the lot peek() returned (call when it is used up). */
+  shift(): void {
+    if (this.method === "fifo") {
+      this.head++;
+      return;
+    }
+    if (this.method === "lifo") {
+      this.items.pop();
+      return;
+    }
+    const last = this.items.pop()!;
+    if (!this.items.length) return;
+    this.items[0] = last;
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1;
+      const r = l + 1;
+      let m = i;
+      if (l < this.items.length && this.before(this.items[l]!, this.items[m]!)) m = l;
+      if (r < this.items.length && this.before(this.items[r]!, this.items[m]!)) m = r;
+      if (m === i) break;
+      [this.items[i], this.items[m]] = [this.items[m]!, this.items[i]!];
+      i = m;
+    }
+  }
 }
 
 export function matchFifo(acquisitions: Acquisition[], disposals: Disposal[], removals: Removal[] = []): MatchResult {
+  return matchLots("fifo", acquisitions, disposals, removals);
+}
+
+/**
+ * Lot matching with a chosen order. Same event ordering and outputs as matchFifo; only the choice of
+ * which earlier buy a sale uses changes. Never uses a buy from after the sale.
+ */
+export function matchLots(method: LotMethod, acquisitions: Acquisition[], disposals: Disposal[], removals: Removal[] = []): MatchResult {
   const events: Ev[] = [
     ...acquisitions.filter((a) => a.qty > 0n).map((item) => ({ kind: "acq" as const, item })),
     ...disposals.filter((d) => d.qty > 0n).map((item) => ({ kind: "disp" as const, item })),
@@ -44,8 +109,8 @@ export function matchFifo(acquisitions: Acquisition[], disposals: Disposal[], re
     a.item.day < b.item.day ? -1 : a.item.day > b.item.day ? 1 : seqOf(a.item.id) - seqOf(b.item.id) || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0),
   );
 
-  const lots: Lot[] = [];
-  let head = 0;
+  const lots = new LotBook(method);
+  let seq = 0;
   let poolQty = 0n;
   let poolCost = ZERO;
   let removedCost = ZERO;
@@ -57,16 +122,15 @@ export function matchFifo(acquisitions: Acquisition[], disposals: Disposal[], re
     const matches: Match[] = [];
     let cost = ZERO;
     let left = qty;
-    while (left > 0n && head < lots.length) {
-      const lot = lots[head]!;
+    for (let lot = lots.peek(); left > 0n && lot; lot = lots.peek()) {
       const m = lot.qty < left ? lot.qty : left;
       const c = share(lot.cost, m, lot.qty);
-      matches.push({ rule: "fifo", qty: m, cost: c, acquisitionDay: lot.day, acquisitionIds: [lot.id] });
+      matches.push({ rule: method, qty: m, cost: c, acquisitionDay: lot.day, acquisitionIds: [lot.id] });
       cost = cost.plus(c);
       lot.qty -= m;
       lot.cost = lot.cost.minus(c);
       left -= m;
-      if (lot.qty === 0n) head++;
+      if (lot.qty === 0n) lots.shift();
     }
     poolQty -= qty - left;
     poolCost = poolCost.minus(cost);
@@ -76,7 +140,7 @@ export function matchFifo(acquisitions: Acquisition[], disposals: Disposal[], re
   for (const ev of events) {
     if (ev.kind === "acq") {
       const a = ev.item;
-      lots.push({ id: a.id, day: a.day, qty: a.qty, cost: a.cost });
+      lots.push({ id: a.id, day: a.day, qty: a.qty, cost: a.cost, unit: a.cost.div(a.qty.toString()), seq: seq++ });
       poolQty += a.qty;
       poolCost = poolCost.plus(a.cost);
       poolHistory.push({ day: a.day, qty: poolQty, cost: poolCost, change: "add", deltaQty: a.qty, deltaCost: a.cost });

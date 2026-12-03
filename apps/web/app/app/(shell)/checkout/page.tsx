@@ -2,7 +2,8 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { Button, PageHead, Segmented, cx } from "@/components/ui";
-import { useSummary, useYearParam } from "@/lib/client/hooks";
+import { useMe, useSummary, useYearParam } from "@/lib/client/hooks";
+import { WalletSignIn } from "@/components/wallet-signin";
 import { count, yearLabel } from "@/lib/format";
 import { PLANS, recommendedPlan, type Plan } from "@/lib/plans";
 
@@ -11,6 +12,7 @@ export default function Checkout() {
   const [yearParam] = useYearParam();
   const { data: s, isLoading } = useSummary(yearParam);
   const year = yearParam || s?.year || "";
+  const { data: me } = useMe();
   const swaps = s?.figures?.swaps ?? 0;
   const rec = recommendedPlan(swaps);
   const [pick, setPick] = useState<Plan["id"] | null>(null);
@@ -80,7 +82,14 @@ export default function Checkout() {
             <p className="text-lg text-stone-300">
               <span className="text-white">{chosen.name}</span> for {yearLabel(year)}: <span className="num font-mono text-2xl text-white">{s?.mode === "pnl" ? `$${chosen.usd}` : `£${chosen.gbp}`}</span>
             </p>
-            <Button variant="green" size="lg" disabled>Payments open before launch</Button>
+            {me?.isAnonymous !== false ? (
+              <div className="flex flex-col items-end gap-2 max-sm:items-start">
+                <WalletSignIn className="lc-btn lc-btn-green" label="Sign in with your wallet to continue" />
+                <span className="text-xs text-stone-400">Reports are only made for wallets you sign in with.</span>
+              </div>
+            ) : (
+              <Button variant="green" size="lg" disabled>Payments open before launch</Button>
+            )}
           </div>
         </div>
       </section>

@@ -1,0 +1,1 @@
+CREATE INDEX "event_legs_event" ON "event_legs" USING btree ("event_id");

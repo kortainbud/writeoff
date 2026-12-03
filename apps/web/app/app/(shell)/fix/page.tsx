@@ -98,6 +98,7 @@ export default function Fix() {
       />
 
       <section className="lc-fill flex flex-col gap-2">
+        {(data?.items ?? []).filter((i) => i.kind === "transfer_out" || i.kind === "transfer_in").length > 1 ? <BulkAnswer items={data!.items} /> : null}
         {!item ? (
           <Band>
             <EmptyState
@@ -235,5 +236,62 @@ function FixCard({ n, item, tokens, busy, error, onAnswer, onSkip }: { n: number
         </div>
       </div>
     </section>
+  );
+}
+
+const BULK: Record<"transfer_out" | "transfer_in", { title: string; choices: [string, string][] }> = {
+  transfer_out: { title: "outgoing transfers", choices: [["own_exchange", "My exchange account"], ["payment", "I paid or sold it to someone"], ["burn", "I burned it"]] },
+  transfer_in: { title: "incoming transfers", choices: [["own_exchange", "Bought on an exchange"], ["income", "Payment or income"], ["gift", "An airdrop or gift"]] },
+};
+
+/** One answer for every open transfer question of a kind (a rule), then one recalculation. */
+function BulkAnswer({ items }: { items: FixitItem[] }) {
+  const invalidate = useInvalidateCalc();
+  const [kind, setKind] = useState<"transfer_out" | "transfer_in">(() => (items.some((i) => i.kind === "transfer_out") ? "transfer_out" : "transfer_in"));
+  const [choice, setChoice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const n = items.filter((i) => i.kind === kind).length;
+  if (!n && !msg) return null;
+  return (
+    <details className="lc-card px-6 py-4 max-sm:px-4">
+      <summary className="cursor-pointer text-sm font-medium text-(--lc-main)">Answer many at once</summary>
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-(--lc-subtle)">
+        <span>Treat all</span>
+        <select value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setChoice(""); }} className="lc-input h-9 py-1 pl-2.5 pr-7 text-sm">
+          {(["transfer_out", "transfer_in"] as const).map((k) => {
+            const c = items.filter((i) => i.kind === k).length;
+            return c ? <option key={k} value={k}>{count(c)} {BULK[k].title}</option> : null;
+          })}
+        </select>
+        <span>as</span>
+        <select value={choice} onChange={(e) => setChoice(e.target.value)} className="lc-input h-9 py-1 pl-2.5 pr-7 text-sm">
+          <option value="">Choose an answer</option>
+          {BULK[kind].choices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+        <Button
+          size="sm"
+          disabled={!choice || busy}
+          onClick={async () => {
+            setBusy(true);
+            setMsg(null);
+            try {
+              const r = await api<{ answered: number }>("/api/fixit/bulk", { method: "POST", json: { kind, choiceId: choice } });
+              setMsg(`Answered ${count(r.answered)}. Recalculating your figures.`);
+              setChoice("");
+              invalidate();
+            } catch (e) {
+              setMsg(e instanceof ApiError ? e.message : "That didn't save. Try again.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Saving…" : `Apply to ${count(n)}`}
+        </Button>
+      </div>
+      <p className="mt-3 text-xs text-(--lc-muted)">&quot;Another wallet of mine&quot; isn&apos;t offered here: add those wallets one at a time so we read their history.</p>
+      {msg ? <p className="mt-2 text-sm text-(--lc-main)" role="status">{msg}</p> : null}
+    </details>
   );
 }

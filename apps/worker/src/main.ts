@@ -71,7 +71,7 @@ async function loop(slot: number) {
     log("job started", { slot, jobId: id });
     try {
       const r = await runImport(deps, id);
-      log("job done", { slot, jobId: id, ms: Math.round(performance.now() - t0), tx: r.transactions, trades: r.trades, fixitOpen: r.calc.fixitOpen });
+      log("job done", { slot, jobId: id, ms: Math.round(performance.now() - t0), tx: r.transactions, trades: r.trades, fixitOpen: r.calc.fixitOpen, stepsMs: r.timingsMs });
     } catch (e) {
       log("job failed", { slot, jobId: id, error: e instanceof Error ? e.message : String(e) });
     }

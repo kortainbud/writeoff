@@ -50,7 +50,7 @@ export default function Terms() {
 
       <h2>6. Plans and payment</h2>
       <ul>
-        <li>The free preview shows your figures. Downloads need a paid plan.</li>
+        <li>Checking a wallet is free. Saving, sharing and downloads need you to sign in with the wallet, and downloads need a paid plan.</li>
         <li>A plan covers one tax year and a number of swaps in that year, as shown on the <Link href="/#pricing">pricing</Link> section. It is a one-off payment, not a subscription.</li>
         <li>Prices include any VAT we must charge. <Todo>[Confirm VAT position.]</Todo></li>
       </ul>

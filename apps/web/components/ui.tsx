@@ -197,6 +197,9 @@ export const RULES: Record<string, { label: string; explain: string }> = {
   same_day: { label: "Same day", explain: "Same-day rule: matched with what you bought that day." },
   thirty_day: { label: "30-day", explain: "30-day rule: you bought this back within 30 days, so this sale is matched to that buy, not your average cost." },
   s104: { label: "Pool", explain: "Pool: matched against the average cost of everything you'd bought before." },
+  fifo: { label: "Oldest first", explain: "Matched with your oldest earlier buys first (first in, first out)." },
+  lifo: { label: "Newest first", explain: "Matched with your most recent earlier buys first (last in, first out)." },
+  hifo: { label: "Highest cost", explain: "Matched with your highest-cost earlier buys first." },
 };
 
 export function RuleChip({ rule }: { rule: string }) {

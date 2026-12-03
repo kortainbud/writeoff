@@ -7,9 +7,11 @@ import { MatchedLots } from "@/components/matched-lots";
 import { useAppHref } from "@/components/shell";
 import { feesLamports, legText, mainLeg, metaFor, quoteText, SideBadge } from "@/components/trade-bits";
 import { Button, EmptyState, Figure, PageHead, RuleChip, Segmented, Skeleton, SolscanLink, TokenBadge, cx } from "@/components/ui";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/client/api";
 import { useEvents, useSummary, useYearParam } from "@/lib/client/hooks";
-import type { EventRow } from "@/lib/client/types";
-import { count, dateTime, dayMonth, gbp, sol, timeOnly, yearLabel } from "@/lib/format";
+import type { EventRow, Wallet } from "@/lib/client/types";
+import { count, dateTime, dayMonth, gbp, short, sol, timeOnly, yearLabel } from "@/lib/format";
 
 const KINDS = ["trades", "buys", "sells", "transfers", "all"] as const;
 const KIND_PARAM: Record<(typeof KINDS)[number], string | undefined> = {
@@ -19,6 +21,19 @@ const KIND_PARAM: Record<(typeof KINDS)[number], string | undefined> = {
   transfers: "transfer_in,transfer_out,self_transfer",
   all: undefined,
 };
+const SORTS = ["newest", "oldest", "gain_desc", "gain_asc", "value_desc"] as const;
+
+function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
+  return (
+    <label className="flex items-center">
+      <span className="sr-only">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="lc-input h-9 py-1 pl-2.5 pr-7 text-sm">
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+    </label>
+  );
+}
+
 const COLS = "grid-cols-[112px_minmax(150px,1.4fr)_64px_minmax(90px,0.8fr)_minmax(90px,0.8fr)_90px_80px_96px_minmax(84px,0.7fr)_28px]";
 
 /** Trades (UI-TRD): every event, virtualised, filters in the URL, rows expand to matched lots. */
@@ -31,6 +46,19 @@ export default function Trades() {
   const [kind, setKind] = useQueryState("kind", parseAsStringLiteral(KINDS).withDefault("trades"));
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [hidden, setHidden] = useQueryState("hidden", parseAsString.withDefault(""));
+  const [sort, setSort] = useQueryState("sort", parseAsStringLiteral(SORTS).withDefault("newest"));
+  const [result, setResult] = useQueryState("result", parseAsString.withDefault(""));
+  const [priced, setPriced] = useQueryState("priced", parseAsString.withDefault(""));
+  const [wallet, setWallet] = useQueryState("wallet", parseAsString.withDefault(""));
+  const [from, setFrom] = useQueryState("from", parseAsString.withDefault(""));
+  const [to, setTo] = useQueryState("to", parseAsString.withDefault(""));
+  const { data: walletList } = useQuery({ queryKey: ["wallets"], queryFn: () => api<{ wallets: Wallet[] }>("/api/wallets") });
+  const [showFilters, setShowFilters] = useState(false);
+  const filtered = !!(result || priced || wallet || from || to || sort !== "newest");
+  const clearAll = () => {
+    setDraft("");
+    for (const set of [setKind, setHidden, setResult, setPriced, setWallet, setFrom, setTo, setSort]) void set(null);
+  };
   const [draft, setDraft] = useState(q);
   useEffect(() => setDraft(q), [q]);
   useEffect(() => {
@@ -43,6 +71,12 @@ export default function Trades() {
     kind: KIND_PARAM[kind],
     q: q || undefined,
     hidden: hidden ? "1" : undefined,
+    sort: sort === "newest" ? undefined : sort,
+    result: result || undefined,
+    priced: priced || undefined,
+    wallet: wallet || undefined,
+    from: from || undefined,
+    to: to || undefined,
   }, { enabled: !!effYear || (!!summary && !summary.ready) });
   const isLoading = loadingEvents || (!effYear && !summary);
   const rows = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data]);
@@ -123,6 +157,28 @@ export default function Trades() {
           Show hidden spam and dust
         </label>
       </div>
+      <div className="border-b border-white/8 px-4 py-2.5 sm:hidden">
+        <button type="button" onClick={() => setShowFilters((x) => !x)} aria-expanded={showFilters} className="text-sm font-medium text-(--lc-main)">
+          {showFilters ? "Hide filters" : filtered ? "Filters (on)" : "Filters"}
+        </button>
+      </div>
+      <div className={cx("flex-wrap items-center gap-2 border-b border-white/8 px-6 py-3 text-sm max-sm:px-4 sm:flex", showFilters ? "flex" : "hidden")}>
+        <FilterSelect label="Sort" value={sort} onChange={(x) => void setSort(x === "newest" ? null : (x as (typeof SORTS)[number]))} options={[["newest", "Newest first"], ["oldest", "Oldest first"], ["gain_desc", "Biggest gains"], ["gain_asc", "Biggest losses"], ["value_desc", "Largest value"]]} />
+        <FilterSelect label="Result" value={result} onChange={(x) => void setResult(x || null)} options={[["", "Gains and losses"], ["gain", "Gains only"], ["loss", "Losses only"]]} />
+        <FilterSelect label="Price" value={priced} onChange={(x) => void setPriced(x || null)} options={[["", "Any price"], ["auto", "Priced"], ["none", "No price found"]]} />
+        {walletList && walletList.wallets.length > 1 ? (
+          <FilterSelect label="Wallet" value={wallet} onChange={(x) => void setWallet(x || null)} options={[["", "All wallets"], ...walletList.wallets.map((w): [string, string] => [w.id, w.label || short(w.address)])]} />
+        ) : null}
+        <label className="flex items-center gap-1.5 text-(--lc-muted)">
+          From
+          <input type="date" value={from} onChange={(e) => void setFrom(e.target.value || null)} className="lc-input h-9 px-2 py-1 text-sm" />
+        </label>
+        <label className="flex items-center gap-1.5 text-(--lc-muted)">
+          to
+          <input type="date" value={to} onChange={(e) => void setTo(e.target.value || null)} className="lc-input h-9 px-2 py-1 text-sm" />
+        </label>
+        {filtered ? <button type="button" onClick={clearAll} className="ml-auto text-sm text-(--lc-muted) underline underline-offset-4 hover:text-(--lc-main)">Reset filters</button> : null}
+      </div>
 
       <div>
         {!mobile ? (
@@ -139,7 +195,7 @@ export default function Trades() {
             <EmptyState
               title="No trades match"
               body={q ? `Nothing for "${q}" with these filters.` : "Try another filter or tax year."}
-              action={<Button onClick={() => { setDraft(""); void setKind(null); void setHidden(null); }}>Clear filters</Button>}
+              action={<Button onClick={clearAll}>Clear filters</Button>}
             />
           ) : (
             <div style={{ height: v.getTotalSize(), position: "relative" }}>

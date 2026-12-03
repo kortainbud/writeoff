@@ -6,7 +6,8 @@ import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import { useAppHref } from "@/components/shell";
 import { legText, quoteText, SideBadge } from "@/components/trade-bits";
-import { Address, EmptyState, Figure, Panel, RuleChip, Skeleton, SolscanLink, StatCard, TokenIcon } from "@/components/ui";
+import { Address, EmptyState, Figure, Panel, RuleChip, Segmented, Skeleton, SolscanLink, StatCard, TokenIcon } from "@/components/ui";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { api } from "@/lib/client/api";
 import { useEvents } from "@/lib/client/hooks";
 import { count, dateTime, gbp, gbp0, qty, sol, yearLabel } from "@/lib/format";
@@ -32,6 +33,7 @@ export default function TokenPage() {
   const decimals = rows.flatMap((r) => r.legs).find((l) => l.mint === mint)?.decimals ?? 6;
   const feeTotal = rows.reduce((a, r) => a + feesLamports(r), 0n);
   const name = t?.symbol ?? (mint === "SOL" ? "SOL" : "Unknown token");
+  const [view, setView] = useQueryState("view", parseAsStringLiteral(["timeline", "ledger"] as const).withDefault("timeline"));
 
   return (
     <>
@@ -86,6 +88,10 @@ export default function TokenPage() {
         </Panel>
       ) : null}
 
+      <div className="flex justify-end">
+        <Segmented label="View" value={view} onChange={(x) => void setView(x === "timeline" ? null : x)} options={[{ value: "timeline", label: "Timeline" }, { value: "ledger", label: "Ledger" }]} />
+      </div>
+      {view === "ledger" ? <Ledger mint={mint} symbol={t?.symbol ?? (mint === "SOL" ? "SOL" : "")} /> : (
       <Panel title="Timeline" mark="#9D8FE6" bodyClass="px-6 pb-4">
         {ev.isLoading ? (
           <div className="space-y-2">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
@@ -118,6 +124,7 @@ export default function TokenPage() {
           </ol>
         )}
       </Panel>
+      )}
       </section>
     </>
   );
@@ -126,4 +133,75 @@ export default function TokenPage() {
 function sumGain(years: TokenDetail["years"]): string {
   // Decimal-safe sum of decimal strings, via the shared Dec type.
   return years.reduce((a, y) => a.plus(y.gainGbp ?? "0"), new DecCtor(0)).toFixed();
+}
+
+interface LedgerRow {
+  signature: string;
+  blockTime: string | null;
+  kind: string;
+  wallet: { address: string; label: string | null } | null;
+  amountRaw: string;
+  decimals: number;
+  balanceRaw: string;
+  counter: { mint: string; amountRaw: string; decimals: number }[];
+  valueGbp: string | null;
+  gainGbp: string | null;
+}
+
+/** Every movement of this asset in and out of your wallets, with a running balance (double-entry view). */
+function Ledger({ mint, symbol }: { mint: string; symbol: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["token", mint, "ledger"],
+    queryFn: () => api<{ items: LedgerRow[]; truncated: boolean; firstNegative: string | null; finalBalanceRaw: string; tokens: Record<string, { symbol: string | null }> }>(`/api/tokens/${mint}/ledger`),
+  });
+  const decimals = data?.items[0]?.decimals ?? 6;
+  return (
+    <Panel title="Ledger" mark="#FFD541" bodyClass="pb-2">
+      {data?.firstNegative ? (
+        <p className="mx-6 mb-3 rounded-lg border border-[#ffd541]/40 bg-[#ffd541]/8 px-4 py-3 text-sm text-[#ffe9a3]">
+          Your balance goes below zero here, so we&apos;re missing some history: probably a wallet or a transfer in that isn&apos;t added. Rows in yellow show where. Add the wallet, or answer the matching Fix-it question.
+        </p>
+      ) : null}
+      {isLoading ? (
+        <div className="space-y-2 px-6">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-9" />)}</div>
+      ) : !data?.items.length ? (
+        <EmptyState title="No movements for this token" />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="lc-table min-w-[760px]">
+            <thead>
+              <tr>
+                <th scope="col" className="pl-6 font-medium">Date</th>
+                <th scope="col" className="font-normal">Type</th>
+                <th scope="col" className="text-right font-normal">In / out</th>
+                <th scope="col" className="pl-8 font-normal">Other side</th>
+                <th scope="col" className="text-right font-normal">Balance</th>
+                <th scope="col" className="text-right font-normal">Gain</th>
+                <th scope="col" className="pr-6 text-right font-normal"><span className="sr-only">Transaction</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((r, i) => {
+                const negative = r.balanceRaw.startsWith("-");
+                return (
+                  <tr key={r.signature + i} className={negative ? "h-12 bg-[#ffd541]/6" : "h-12"}>
+                    <td className="num whitespace-nowrap pl-6 text-quiet">{r.blockTime ? dateTime(r.blockTime) : ""}</td>
+                    <td><SideBadge kind={r.kind as never} /></td>
+                    <td className={`num text-right ${r.amountRaw.startsWith("-") ? "text-loss" : "text-gain"}`}>
+                      {r.amountRaw.startsWith("-") ? "−" : "+"}{qty(r.amountRaw, r.decimals)} {symbol}
+                    </td>
+                    <td className="num pl-8 text-quiet">{r.counter.map((c) => `${c.amountRaw.startsWith("-") ? "−" : "+"}${qty(c.amountRaw, c.decimals)} ${c.mint === "SOL" ? "SOL" : (data.tokens[c.mint]?.symbol ?? c.mint.slice(0, 4) + "…")}`).join(", ") || "—"}</td>
+                    <td className={`num text-right ${negative ? "text-[#ffd541]" : ""}`}>{negative ? "−" : ""}{qty(r.balanceRaw, decimals)}</td>
+                    <td className="text-right">{r.gainGbp ? <Figure value={gbp(r.gainGbp, { signed: true })} tone="auto" /> : <span className="text-faint">—</span>}</td>
+                    <td className="pr-6 text-right"><SolscanLink kind="tx" id={r.signature} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {data.truncated ? <p className="px-6 py-3 text-sm text-(--lc-muted)">Showing the first 5,000 movements.</p> : null}
+        </div>
+      )}
+    </Panel>
+  );
 }
