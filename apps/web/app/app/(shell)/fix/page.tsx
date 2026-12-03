@@ -1,5 +1,6 @@
 "use client";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useState } from "react";
 import { useAppHref } from "@/components/shell";
 import { Address, Band, Button, ButtonLink, EmptyState, Kbd, PageHead, Panel, Skeleton, SolscanLink, TokenBadge, cx } from "@/components/ui";
@@ -16,27 +17,117 @@ const KIND_TITLE: Record<string, string> = {
   sold_more_than_bought: "Possible missing wallet",
 };
 
-/** Fix-it (UI-FIX): one question at a time, one-click answers, keys 1–4 on desktop. */
+/**
+ * Fix-it groups. Questions are sorted into plain groups so a trader with hundreds of questions can take them
+ * a group at a time: biggest first, filtered by size or token, and answered many at once where the answer
+ * is the same. Grouping is display only; every answer is still stored per question (UI-FIX).
+ */
+const GROUPS = ["missing", "sol_out", "sol_in", "tokens_out", "tokens_in", "unread"] as const;
+type Group = (typeof GROUPS)[number];
+const GROUP_INFO: Record<Group, { title: string; body: string; mark: string }> = {
+  missing: { title: "Possible missing wallets", body: "You sold more of a token than we saw you buy. Usually the buy happened in a wallet you haven't added. Adding it can clear other questions too.", mark: "#FF9857" },
+  sol_out: { title: "SOL sent out", body: "SOL you sent to an address we don't know. Often an exchange deposit or another wallet of yours.", mark: "#96E7FE" },
+  sol_in: { title: "SOL that arrived", body: "SOL sent to you from an address we don't know. Often an exchange withdrawal or another wallet of yours.", mark: "#ADEDA5" },
+  tokens_out: { title: "Tokens sent out", body: "Tokens you sent to an address we don't know, without a trade.", mark: "#9D8FE6" },
+  tokens_in: { title: "Tokens that arrived", body: "Tokens sent to you without a trade. Usually airdrops, or tokens moved from another wallet of yours.", mark: "#F0ED92" },
+  unread: { title: "Couldn't read", body: "Transactions we couldn't make sense of, or trades we couldn't price. Have a look on Solscan.", mark: "#a8a29e" },
+};
+const SIZES = ["all", "big", "small"] as const;
+const BIG = 1_000_000_000n; // 1 SOL
+const SMALL = 10_000_000n; // 0.01 SOL
+const PAGE = 50;
+
+function groupOf(i: FixitItem): Group {
+  if (i.kind === "sold_more_than_bought") return "missing";
+  if (i.kind === "unknown_event" || i.kind === "unpriced_trade") return "unread";
+  const tokens = Object.keys(i.payload.amounts).some((m) => m !== "SOL");
+  if (i.kind === "transfer_out") return tokens ? "tokens_out" : "sol_out";
+  return tokens ? "tokens_in" : "sol_in";
+}
+const covers = (i: FixitItem) => Math.max(1, Number((i.payload as { count?: number }).count ?? i.payload.signatures.length));
+const solAbs = (i: FixitItem) => {
+  const raw = i.payload.amounts.SOL;
+  if (!raw) return 0n;
+  const v = BigInt(raw);
+  return v < 0n ? -v : v;
+};
+const tokenMints = (i: FixitItem) => (i.kind === "sold_more_than_bought" ? [i.groupKey] : Object.keys(i.payload.amounts).filter((m) => m !== "SOL"));
+const isSolGroup = (g: Group) => g === "sol_in" || g === "sol_out";
+const bulkable = (g: Group) => g !== "missing" && g !== "unread";
+
 export default function Fix() {
   const { data, isLoading } = useFixit("open");
   const answered = useFixit("answered");
   const { data: me } = useMe();
   const invalidate = useInvalidateCalc();
   const href = useAppHref();
+  const [groupQ, setGroup] = useQueryState("group", parseAsStringLiteral(GROUPS).withOptions({ history: "push" }));
+  const [view, setView] = useQueryState("view", parseAsStringLiteral(["list", "one"] as const).withDefault("list").withOptions({ history: "push" }));
+  const [size, setSize] = useQueryState("size", parseAsStringLiteral(SIZES).withDefault("all"));
+  const [token, setToken] = useQueryState("token", parseAsString.withDefault(""));
+  const [startId, setStartId] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [done, setDone] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const tokens = data?.tokens ?? {};
 
+  const open = useMemo(() => (data?.items ?? []).filter((i) => !done.includes(i.id)), [data, done]);
+  const byGroup = useMemo(() => {
+    const m = new Map<Group, FixitItem[]>(GROUPS.map((g) => [g, []]));
+    for (const i of open) m.get(groupOf(i))!.push(i);
+    for (const [g, list] of m) {
+      list.sort((a, b) => {
+        if (isSolGroup(g)) {
+          const d = solAbs(b) - solAbs(a);
+          if (d !== 0n) return d > 0n ? 1 : -1;
+        }
+        return covers(b) - covers(a);
+      });
+    }
+    return m;
+  }, [open]);
+  const answeredBy = useMemo(() => {
+    const m = new Map<Group, number>();
+    for (const i of answered.data?.items ?? []) m.set(groupOf(i), (m.get(groupOf(i)) ?? 0) + 1);
+    for (const id of done) {
+      const i = data?.items.find((x) => x.id === id);
+      if (i) m.set(groupOf(i), (m.get(groupOf(i)) ?? 0) + 1);
+    }
+    return m;
+  }, [answered.data, done, data]);
+
+  const nonEmpty = GROUPS.filter((g) => byGroup.get(g)!.length);
+  const group: Group | undefined = groupQ && byGroup.get(groupQ)!.length ? groupQ : nonEmpty[0];
+  const left = open.length;
+
+  // The list for the chosen group, after the size and token filters.
+  const shown = useMemo(() => {
+    if (!group) return [];
+    return byGroup.get(group)!.filter((i) => {
+      if (isSolGroup(group) && size !== "all") {
+        const v = solAbs(i);
+        if (size === "big" ? v < BIG : v >= SMALL) return false;
+      }
+      return !token || tokenMints(i).includes(token);
+    });
+  }, [byGroup, group, size, token]);
+
+  // One by one: the shown list from the chosen item, skipped items to the back.
   const queue = useMemo(() => {
-    const open = (data?.items ?? []).filter((i) => !done.includes(i.id));
-    // Skipped items go to the back of the line.
-    return [...open.filter((i) => !skipped.includes(i.id)), ...open.filter((i) => skipped.includes(i.id))];
-  }, [data, done, skipped]);
-  const item = queue[0];
-  const left = queue.length;
-  const answeredCount = (answered.data?.items.length ?? 0) + done.length;
+    const from = startId ? Math.max(0, shown.findIndex((i) => i.id === startId)) : 0;
+    const ordered = [...shown.slice(from), ...shown.slice(0, from)];
+    return [...ordered.filter((i) => !skipped.includes(i.id)), ...ordered.filter((i) => skipped.includes(i.id))];
+  }, [shown, startId, skipped]);
+  const item = view === "one" ? queue[0] : undefined;
 
+  function pick(g: Group) {
+    void setGroup(g);
+    void setSize("all");
+    void setToken("");
+    void setView("list");
+    setStartId(null);
+  }
   async function answer(it: FixitItem, choiceId: string) {
     setBusy(choiceId);
     setError(null);
@@ -54,11 +145,11 @@ export default function Fix() {
     setSkipped((s) => [...s.filter((x) => x !== it.id), it.id]);
   }
 
-  // Keyboard: 1–4 answer, N not sure, S skip (§9.8 keyboard-complete fix-it).
+  // Keyboard in one-by-one view: 1–4 answer, N not sure, S skip (§9.8 keyboard-complete fix-it).
   useEffect(() => {
     if (!item) return;
     const on = (e: KeyboardEvent) => {
-      if (busy || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.closest("input,textarea")) return;
+      if (busy || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.closest("input,textarea,select")) return;
       const n = Number(e.key);
       const choices = item.payload.choices;
       if (n >= 1 && n <= choices.length) void answer(item, choices[n - 1]!.id);
@@ -78,18 +169,23 @@ export default function Fix() {
     );
   }
 
+  const info = group ? GROUP_INFO[group] : null;
+  const groupItems = group ? byGroup.get(group)! : [];
+
   return (
     <>
       <PageHead
         title="Fix-it"
         lead={
           <span aria-live="polite">
-            {left > 0 ? `${count(left)} ${left === 1 ? "thing needs" : "things need"} you before the figures are final. One click each.` : "All done. Nothing needs you."}
+            {left > 0
+              ? `${count(left)} ${left === 1 ? "question" : "questions"} in ${nonEmpty.length} ${nonEmpty.length === 1 ? "group" : "groups"}. Take a group at a time, biggest first, and answer many at once.`
+              : "All done. Nothing needs you."}
             {me?.activeJob ? " Recalculating…" : ""}
           </span>
         }
         action={
-          left > 0 ? (
+          item ? (
             <p className="hidden items-center gap-1.5 font-mono text-sm text-(--lc-muted) md:flex">
               <Kbd>1</Kbd>–<Kbd>4</Kbd> answer <Kbd>N</Kbd> not sure <Kbd>S</Kbd> skip
             </p>
@@ -98,8 +194,7 @@ export default function Fix() {
       />
 
       <section className="lc-fill flex flex-col gap-2">
-        {(data?.items ?? []).filter((i) => i.kind === "transfer_out" || i.kind === "transfer_in").length > 1 ? <BulkAnswer items={data!.items} /> : null}
-        {!item ? (
+        {!left ? (
           <Band>
             <EmptyState
               title="Nothing needs you."
@@ -108,13 +203,76 @@ export default function Fix() {
             />
           </Band>
         ) : (
-          <FixCard key={item.id} n={answeredCount + 1} item={item} tokens={data?.tokens ?? {}} busy={busy} error={error} onAnswer={(c) => answer(item, c)} onSkip={() => skip(item)} />
+          <>
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3" role="tablist" aria-label="Question groups">
+              {GROUPS.map((g) => {
+                const list = byGroup.get(g)!;
+                const n = list.length;
+                const doneN = answeredBy.get(g) ?? 0;
+                if (!n && !doneN) return null;
+                const txs = list.reduce((s, i) => s + covers(i), 0);
+                const active = g === group;
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => pick(g)}
+                    className={cx(
+                      "lc-card flex flex-col items-start p-5 text-left transition-colors max-sm:p-4",
+                      active ? "ring-2 ring-[#e7e5e4]" : "hover:bg-white/[0.03]",
+                    )}
+                  >
+                    <span className="flex items-center gap-2 text-[14px] font-medium text-(--lc-main)">
+                      <span className="size-2" style={{ background: GROUP_INFO[g].mark }} aria-hidden />
+                      {GROUP_INFO[g].title}
+                    </span>
+                    <span className="mt-3 font-mono text-[28px] font-[350] leading-none tracking-tight text-(--lc-main) max-sm:text-[24px]">{n ? count(n) : <Check size={24} className="text-[#a7e68f]" aria-label="Done" />}</span>
+                    <span className="mt-2 text-[12.5px] text-(--lc-muted)">
+                      {n ? `${count(txs)} ${txs === 1 ? "transaction" : "transactions"}` : "All answered"}
+                      {n && doneN ? ` · ${count(doneN)} done` : ""}
+                    </span>
+                    {n && g === nonEmpty[0] && !active ? <span className="mt-2 font-mono text-[11px] uppercase tracking-[.06em] text-[#a7e68f]">Start here</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            {group && info ? (
+              view === "one" && item ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2">
+                    <Button variant="ghost" size="sm" onClick={() => { void setView("list"); setStartId(null); }}>
+                      <ArrowLeft size={14} aria-hidden /> {info.title}
+                    </Button>
+                    <span className="font-mono text-[13px] text-(--lc-muted)">{count(queue.length)} left in this group</span>
+                  </div>
+                  <FixCard key={item.id} n={groupItems.length - queue.length + 1 + (answeredBy.get(group) ?? 0)} item={item} tokens={tokens} busy={busy} error={error} onAnswer={(c) => answer(item, c)} onSkip={() => skip(item)} />
+                </>
+              ) : (
+                <GroupList
+                  key={group}
+                  group={group}
+                  all={groupItems}
+                  shown={shown}
+                  tokens={tokens}
+                  size={size}
+                  setSize={(s) => void setSize(s)}
+                  token={token}
+                  setToken={(t) => void setToken(t)}
+                  onOpen={(id) => { setStartId(id); void setView("one"); }}
+                  onAnswered={(ids) => setDone((d) => [...d, ...ids])}
+                />
+              )
+            ) : null}
+          </>
         )}
 
-        {answered.data?.items.length || done.length ? (
+        {answered.data?.items.length ? (
           <Panel title="Answered" mark="#ADEDA5" bodyClass="px-6 pb-3">
             <ul className="divide-y divide-white/8 text-[15px]">
-              {(answered.data?.items ?? []).map((i) => {
+              {answered.data.items.slice(0, 25).map((i) => {
                 const label = i.payload.choices.find((c) => c.id === i.answer?.choiceId)?.label ?? i.answer?.choiceId;
                 return (
                   <li key={i.id} className="flex items-center justify-between gap-3 py-3">
@@ -129,10 +287,212 @@ export default function Fix() {
                 );
               })}
             </ul>
+            {answered.data.items.length > 25 ? <p className="pb-2 pt-1 text-sm text-(--lc-muted)">and {count(answered.data.items.length - 25)} more</p> : null}
           </Panel>
         ) : null}
       </section>
     </>
+  );
+}
+
+/** One group as a list: filters, tick boxes and one answer for many, or open any row to go one by one. */
+function GroupList({
+  group, all, shown, tokens, size, setSize, token, setToken, onOpen, onAnswered,
+}: {
+  group: Group; all: FixitItem[]; shown: FixitItem[]; tokens: Record<string, TokenMeta>;
+  size: (typeof SIZES)[number]; setSize: (s: (typeof SIZES)[number]) => void; token: string; setToken: (t: string) => void;
+  onOpen: (id: string) => void; onAnswered: (ids: string[]) => void;
+}) {
+  const info = GROUP_INFO[group];
+  const invalidate = useInvalidateCalc();
+  const [limit, setLimit] = useState(PAGE);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [choice, setChoice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const canBulk = bulkable(group);
+  const choices = (all[0]?.payload.choices ?? []).filter((c) => !c.linkWallet);
+  const visible = shown.slice(0, limit);
+  const target = picked.size ? shown.filter((i) => picked.has(i.id)) : shown;
+
+  // Tokens that appear most in this group, for the token filter.
+  const topTokens = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of all) for (const t of tokenMints(i)) m.set(t, (m.get(t) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]).slice(0, 30);
+  }, [all]);
+
+  useEffect(() => {
+    setPicked(new Set());
+    setLimit(PAGE);
+  }, [size, token]);
+
+  function toggle(id: string) {
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  async function apply() {
+    if (!choice || !target.length) return;
+    setSaving(true);
+    setMsg(null);
+    try {
+      const kind = group === "sol_out" || group === "tokens_out" ? "transfer_out" : "transfer_in";
+      const ids = target.map((i) => i.id);
+      const r = await api<{ answered: number }>("/api/fixit/bulk", { method: "POST", json: { kind, choiceId: choice, ids } });
+      onAnswered(ids);
+      setPicked(new Set());
+      setChoice("");
+      setMsg(`Answered ${count(r.answered)}. Recalculating your figures.`);
+      invalidate();
+    } catch (e) {
+      setMsg(e instanceof ApiError ? e.message : "That didn't save. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const allPicked = visible.length > 0 && visible.every((i) => picked.has(i.id));
+  return (
+    <div className="lc-card overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/8 px-6 py-5 max-sm:px-4">
+        <div className="min-w-0 max-w-[62ch]">
+          <h2 className="flex items-center gap-2 text-[18px] font-semibold tracking-tight text-(--lc-main)">
+            <span className="size-2" style={{ background: info.mark }} aria-hidden />
+            {info.title}
+          </h2>
+          <p className="mt-1 text-[14px] leading-relaxed text-(--lc-muted)">{info.body}</p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {group === "missing" ? <ButtonLink href="/app/start" size="sm" variant="primary">Add a wallet</ButtonLink> : null}
+          {shown.length ? (
+            <Button size="sm" variant="secondary" onClick={() => onOpen(shown[0]!.id)}>
+              Go one by one <ArrowRight size={14} aria-hidden />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {(isSolGroup(group) || topTokens.length > 1) ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-6 py-3 text-sm max-sm:px-4">
+          {isSolGroup(group)
+            ? SIZES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={size === s}
+                  onClick={() => setSize(s)}
+                  className={cx("h-8 rounded-lg border px-3 font-medium", size === s ? "border-transparent bg-[#e7e5e4] text-[#1c1917]" : "border-white/10 text-(--lc-muted) hover:text-(--lc-main)")}
+                >
+                  {s === "all" ? "Biggest first" : s === "big" ? "1 SOL or more" : "Under 0.01 SOL"}
+                </button>
+              ))
+            : (
+              <label className="flex items-center gap-2 text-(--lc-muted)">
+                Token
+                <select value={token} onChange={(e) => setToken(e.target.value)} className="lc-input h-8 py-0 pl-2.5 pr-7 text-sm">
+                  <option value="">All tokens</option>
+                  {topTokens.map(([m, n]) => (
+                    <option key={m} value={m}>{tokens[m]?.symbol ?? `${m.slice(0, 4)}…${m.slice(-4)}`} · {n}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          <span className="ml-auto font-mono text-[12px] text-(--lc-muted)">{count(shown.length)} of {count(all.length)}</span>
+        </div>
+      ) : null}
+
+      {canBulk && shown.length ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/8 bg-black/20 px-6 py-3 text-sm text-(--lc-subtle) max-sm:px-4">
+          <span>{picked.size ? `Answer ${count(picked.size)} ticked as` : `Answer all ${count(shown.length)} shown as`}</span>
+          <select value={choice} onChange={(e) => setChoice(e.target.value)} className="lc-input h-8 py-0 pl-2.5 pr-7 text-sm" aria-label="Answer">
+            <option value="">Choose an answer</option>
+            {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <Button size="sm" disabled={!choice || saving} onClick={apply}>{saving ? "Saving…" : "Apply"}</Button>
+          {msg ? <span className="text-(--lc-main)" role="status">{msg}</span> : null}
+          <span className="basis-full text-xs text-(--lc-muted)">&quot;Another wallet of mine&quot; isn&apos;t offered here: add those wallets one at a time so we read their history.</span>
+        </div>
+      ) : null}
+
+      {shown.length ? (
+        <ul className="divide-y divide-white/8">
+          {canBulk ? (
+            <li className="flex items-center gap-3 px-6 py-2 text-[12px] text-(--lc-muted) max-sm:px-4">
+              <input
+                type="checkbox"
+                className="size-4 accent-[#a7e68f]"
+                checked={allPicked}
+                onChange={() => setPicked(allPicked ? new Set() : new Set(visible.map((i) => i.id)))}
+                aria-label="Tick all shown"
+              />
+              Tick all shown
+            </li>
+          ) : null}
+          {visible.map((i) => (
+            <Row key={i.id} i={i} group={group} tokens={tokens} picked={picked.has(i.id)} onPick={canBulk ? () => toggle(i.id) : undefined} onOpen={() => onOpen(i.id)} />
+          ))}
+        </ul>
+      ) : (
+        <p className="px-6 py-10 text-center text-sm text-(--lc-muted)">Nothing here with that filter.</p>
+      )}
+      {shown.length > limit ? (
+        <div className="border-t border-white/8 px-6 py-3 text-center">
+          <Button variant="ghost" size="sm" onClick={() => setLimit((l) => l + PAGE)}>Show {count(Math.min(PAGE, shown.length - limit))} more</Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Amounts({ amounts, tokens, max = 2 }: { amounts: Record<string, string>; tokens: Record<string, TokenMeta>; max?: number }) {
+  const list = Object.entries(amounts);
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      {list.slice(0, max).map(([mint, raw]) => {
+        const m = tokens[mint];
+        const neg = raw.startsWith("-");
+        const abs = raw.replace("-", "");
+        return (
+          <span key={mint} className="flex min-w-0 items-center gap-1.5">
+            <span className="num font-mono text-[13.5px] text-(--lc-main)">{neg ? MINUS : "+"}{mint === "SOL" ? sol(abs, 4) : m?.decimals != null ? qty(abs, m.decimals) : abs}</span>
+            <TokenBadge mint={mint} symbol={m?.symbol ?? null} iconUrl={m?.iconUrl ?? null} size={16} showMint={false} />
+          </span>
+        );
+      })}
+      {list.length > max ? <span className="text-[12px] text-(--lc-muted)">+{list.length - max} more</span> : null}
+    </span>
+  );
+}
+
+function Row({ i, group, tokens, picked, onPick, onOpen }: { i: FixitItem; group: Group; tokens: Record<string, TokenMeta>; picked: boolean; onPick?: () => void; onOpen: () => void }) {
+  const p = i.payload;
+  const n = covers(i);
+  return (
+    <li className={cx("flex items-center gap-3 px-6 py-3 max-sm:flex-wrap max-sm:px-4", picked && "bg-white/[0.03]")}>
+      {onPick ? <input type="checkbox" className="size-4 shrink-0 accent-[#a7e68f]" checked={picked} onChange={onPick} aria-label="Tick this question" /> : null}
+      <div className="min-w-0 flex-1">
+        {group === "missing" ? (
+          <TokenBadge mint={i.groupKey} symbol={tokens[i.groupKey]?.symbol ?? null} iconUrl={tokens[i.groupKey]?.iconUrl ?? null} size={16} />
+        ) : group === "unread" ? (
+          <span className="text-[14px] text-(--lc-main)">{KIND_TITLE[i.kind]}</span>
+        ) : (
+          <Amounts amounts={p.amounts} tokens={tokens} />
+        )}
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[12px] text-(--lc-muted)">
+          {p.counterparty ? <span>{p.direction === "in" ? "from" : "to"} <Address value={p.counterparty} head={4} tail={4} /></span> : null}
+          <span>{count(n)} {n === 1 ? "transaction" : "transactions"}</span>
+          {p.firstSeen ? <span>{dateOnly(p.firstSeen * 1000)}{p.lastSeen && p.lastSeen !== p.firstSeen ? ` – ${dateOnly(p.lastSeen * 1000)}` : ""}</span> : null}
+          {group === "unread" || group === "missing" ? <SolscanLink kind="tx" id={p.signatures[0]!} label="Solscan" /> : null}
+        </div>
+      </div>
+      <Button size="sm" variant="ghost" onClick={onOpen} className="shrink-0">
+        {group === "unread" || group === "missing" ? "Look" : "Answer"} <ArrowRight size={13} aria-hidden />
+      </Button>
+    </li>
   );
 }
 
@@ -236,62 +596,5 @@ function FixCard({ n, item, tokens, busy, error, onAnswer, onSkip }: { n: number
         </div>
       </div>
     </section>
-  );
-}
-
-const BULK: Record<"transfer_out" | "transfer_in", { title: string; choices: [string, string][] }> = {
-  transfer_out: { title: "outgoing transfers", choices: [["own_exchange", "My exchange account"], ["payment", "I paid or sold it to someone"], ["burn", "I burned it"]] },
-  transfer_in: { title: "incoming transfers", choices: [["own_exchange", "Bought on an exchange"], ["income", "Payment or income"], ["gift", "An airdrop or gift"]] },
-};
-
-/** One answer for every open transfer question of a kind (a rule), then one recalculation. */
-function BulkAnswer({ items }: { items: FixitItem[] }) {
-  const invalidate = useInvalidateCalc();
-  const [kind, setKind] = useState<"transfer_out" | "transfer_in">(() => (items.some((i) => i.kind === "transfer_out") ? "transfer_out" : "transfer_in"));
-  const [choice, setChoice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const n = items.filter((i) => i.kind === kind).length;
-  if (!n && !msg) return null;
-  return (
-    <details className="lc-card px-6 py-4 max-sm:px-4">
-      <summary className="cursor-pointer text-sm font-medium text-(--lc-main)">Answer many at once</summary>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-(--lc-subtle)">
-        <span>Treat all</span>
-        <select value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setChoice(""); }} className="lc-input h-9 py-1 pl-2.5 pr-7 text-sm">
-          {(["transfer_out", "transfer_in"] as const).map((k) => {
-            const c = items.filter((i) => i.kind === k).length;
-            return c ? <option key={k} value={k}>{count(c)} {BULK[k].title}</option> : null;
-          })}
-        </select>
-        <span>as</span>
-        <select value={choice} onChange={(e) => setChoice(e.target.value)} className="lc-input h-9 py-1 pl-2.5 pr-7 text-sm">
-          <option value="">Choose an answer</option>
-          {BULK[kind].choices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-        <Button
-          size="sm"
-          disabled={!choice || busy}
-          onClick={async () => {
-            setBusy(true);
-            setMsg(null);
-            try {
-              const r = await api<{ answered: number }>("/api/fixit/bulk", { method: "POST", json: { kind, choiceId: choice } });
-              setMsg(`Answered ${count(r.answered)}. Recalculating your figures.`);
-              setChoice("");
-              invalidate();
-            } catch (e) {
-              setMsg(e instanceof ApiError ? e.message : "That didn't save. Try again.");
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? "Saving…" : `Apply to ${count(n)}`}
-        </Button>
-      </div>
-      <p className="mt-3 text-xs text-(--lc-muted)">&quot;Another wallet of mine&quot; isn&apos;t offered here: add those wallets one at a time so we read their history.</p>
-      {msg ? <p className="mt-2 text-sm text-(--lc-main)" role="status">{msg}</p> : null}
-    </details>
   );
 }
