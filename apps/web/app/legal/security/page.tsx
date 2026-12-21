@@ -9,14 +9,18 @@ export default function Security() {
   return (
     <>
       <h1>Security</h1>
-      <p className="meta">Last updated 2 December 2026</p>
+      <p className="meta">Last updated 22 December 2026</p>
 
       <p>Writeoff is built so that there is as little to protect as possible, and what there is stays locked to your account.</p>
 
       <h2>We never touch your funds</h2>
       <p>
-        Writeoff only reads public transaction history from the wallet addresses you paste. We never ask for private keys or seed phrases, and we never
-        ask you to sign a transaction. Anyone asking you for those in Writeoff&apos;s name is not us.
+        Writeoff only reads public transaction history from the wallet addresses you paste. We never ask for private keys or seed phrases.
+        Anyone asking you for those in Writeoff&apos;s name is not us.
+      </p>
+      <p>
+        Signing in is a message, not a transaction, so it can&apos;t move funds. The only transaction we ever ask you to approve is a payment you
+        start yourself at checkout: one transfer of the SOL or USDC amount shown, with no access to anything else in your wallet.
       </p>
 
       <h2>Where your data lives</h2>
@@ -41,7 +45,7 @@ export default function Security() {
         {CONTACT.support ? (
           <>If you think you&apos;ve found a security issue, email <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>. Please don&apos;t test against other people&apos;s accounts.</>
         ) : (
-          <>A dedicated address for security reports opens before launch. Please don&apos;t test against other people&apos;s accounts.</>
+          <>Tell us through the <Link href="/help">help page</Link>. Please don&apos;t test against other people&apos;s accounts.</>
         )}
       </p>
     </>

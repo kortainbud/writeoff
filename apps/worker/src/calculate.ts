@@ -1,9 +1,9 @@
 /**
- * UK calculation + fix-it queue, persisted (BLUEPRINT TAX-UK-*, UI-FIX, REP-004 groundwork).
+ * Tax calculation + fix-it queue, persisted (BLUEPRINT TAX-UK-*, UI-FIX, REP-004 groundwork).
  * Called at the end of an import and after every fix-it answer. Replaces the user's current run.
  */
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { Dec, ukTaxYear } from "@writeoff/shared";
+import { Dec, taxYearFor } from "@writeoff/shared";
 import {
   applyEventDecisions,
   BURN_ADDRESSES,
@@ -17,6 +17,7 @@ import {
   estimateUkTax,
   priceEvent,
   QUOTE_MINTS,
+  summariseTerms,
   summariseUk,
   UK_TAX_PARAMETERS,
   type ClassifiedEvent,
@@ -39,7 +40,7 @@ export interface CalcResult {
 
 const json = (v: unknown) => JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x instanceof Dec ? x.toString() : x)));
 
-/** Runs UK rules or gains-and-losses mode (FIFO) depending on `mode` (see ./mode.ts). */
+/** Runs UK rules, US rules or gains-and-losses mode (FIFO) depending on `mode` (see ./mode.ts). */
 export async function calculateUk(db: Db, userId: string, classified: ClassifiedEvent[], prices: PriceLookup, mode: CalcMode = UK_MODE): Promise<CalcResult> {
   // Decisions from answered fix-it items.
   const answered = await db
@@ -63,12 +64,19 @@ export async function calculateUk(db: Db, userId: string, classified: Classified
   const priced = events.map((e) => ({ event: e, price: priceEvent(e, prices, STABLES, mode.timeZone) }));
   const result = computeUk(priced, prices, STABLES, options);
   const summaries = summariseUk(result.disposals);
+  const terms = mode.method === "us" ? summariseTerms(result.disposals) : undefined;
+  const yearOf = (at: Date) => (mode.method === "fifo" ? at.toISOString().slice(0, 4) : taxYearFor(at, mode.method === "us" ? "US" : "UK"));
 
   // Swaps and auto-pricing by tax year.
   const perYear = new Map<string, { swaps: number; priced: number }>();
+  const feesPerYear = new Map<string, bigint>();
   for (const { event, price } of priced) {
+    if (event.blockTime !== null) {
+      const fy = yearOf(new Date(event.blockTime * 1000));
+      feesPerYear.set(fy, (feesPerYear.get(fy) ?? 0n) + event.fees.base + event.fees.priority + event.fees.jitoTip + event.fees.platform);
+    }
     if (!TRADES.has(event.kind) || event.blockTime === null) continue;
-    const y = mode.method === "fifo" ? new Date(event.blockTime * 1000).toISOString().slice(0, 4) : ukTaxYear(new Date(event.blockTime * 1000));
+    const y = yearOf(new Date(event.blockTime * 1000));
     const s = perYear.get(y) ?? { swaps: 0, priced: 0 };
     s.swaps++;
     if (price.priceSource !== "none") s.priced++;
@@ -133,6 +141,8 @@ export async function calculateUk(db: Db, userId: string, classified: Classified
         estimateLowGbp: est?.low.toFixed() ?? null,
         estimateHighGbp: est?.high.toFixed() ?? null,
         autoPricedPct: py.swaps ? new Dec(py.priced).div(py.swaps).mul(100).toFixed(4) : null,
+        terms: terms ? json(terms.get(taxYear)) : null,
+        feesLamports: (feesPerYear.get(taxYear) ?? 0n).toString(),
       });
       years.push({ taxYear, net: s.net.toFixed(2), ...(est ? { estimateLow: est.low.toFixed(2), estimateHigh: est.high.toFixed(2) } : {}) });
     }

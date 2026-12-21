@@ -21,7 +21,15 @@ const TOPICS: { title: string; qa: [string, string][] }[] = [
       ["Why is a token priced the way it is?", "Every trade is priced from the SOL or USDC that changed hands, at that minute's SOL price. Open the trade in Trades to see the exact amounts and a Solscan link."],
       ["What is Fix-it?", "A short list of questions only you can answer, such as whether a transfer went to your own exchange account. Each answer recalculates your figures."],
       ["My numbers look wrong.", "Check that every wallet you trade from is added, then work through Fix-it. If something still looks off, open the trade and compare it with Solscan."],
-      ["Which country's rules do you use?", "UK users get HMRC's rules and a tax estimate. Everywhere else you get every gain and loss in your currency, matching each sale with your oldest buys first. Change country in Settings."],
+      ["Which country's rules do you use?", "UK users get HMRC's rules and a tax estimate. US users get IRS rules, with short-term and long-term gains for Form 8949. Everywhere else you get every gain and loss in your currency, matching each sale with your oldest buys first. Change country in Settings."],
+    ],
+  },
+  {
+    title: "Paying and refunds",
+    qa: [
+      ["How do I pay?", "From any Solana wallet, in SOL or USDC. Prices are in pounds and checkout shows the exact amount. Pay with a browser wallet, or scan the code with your phone."],
+      ["I paid but my report is still locked.", "It can take up to a minute for Solana to confirm. Open your report page again and it will unlock if the payment arrived. You won't need to pay twice."],
+      ["Can I get a refund?", "If your report is faulty we'll fix it, and refund you if we can't. The refund policy has the details."],
     ],
   },
   {
@@ -70,7 +78,7 @@ export default function Help() {
                   Email <a className="text-(--lc-main) underline" href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>. We reply within two working days.
                 </p>
               ) : (
-                <p className="mt-3 text-[15px] text-(--lc-subtle)">Email support opens before launch. Until then, the answers above and the <Link className="text-(--lc-main) underline" href="/guide">tax guide</Link> cover most questions.</p>
+                <p className="mt-3 text-[15px] text-(--lc-subtle)">Email support opens soon. Until then, the answers above and the <Link className="text-(--lc-main) underline" href="/guide">tax guide</Link> cover most questions.</p>
               )}
             </div>
           </div>

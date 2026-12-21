@@ -12,11 +12,11 @@ import { PLAN_KEY, PLANS, recommendedPlan, type Plan } from "@/lib/plans";
 const STEPS = [100, 500, 1_000, 2_500, 5_000, 10_000, 20_000, 35_000, 50_000, 75_000, 100_000];
 const FEATURED: Plan["id"] = "trencher";
 
-export function PricingPlans({ currency }: { currency: "gbp" | "usd" }) {
+export function PricingPlans() {
   const [step, setStep] = useState(5); // 10,000 swaps
   const swaps = STEPS[step]!;
   const fit = recommendedPlan(swaps);
-  const price = (p: Plan) => (currency === "gbp" ? `£${p.gbp}` : `$${p.usd}`);
+  const price = (p: Plan) => `£${p.gbp}`;
   const swapsLabel = `${swaps.toLocaleString("en-GB")}${step === STEPS.length - 1 ? "+" : ""}`;
 
   return (
@@ -35,7 +35,7 @@ export function PricingPlans({ currency }: { currency: "gbp" | "usd" }) {
                 Free to check. <span className="text-[#a7e68f]">One price</span> for the report.
               </h1>
               <p className="mt-6 max-w-[46ch] text-xl leading-snug text-stone-200 max-sm:text-lg">
-                Every gain, loss and figure is free for any wallet. Pay once per tax year to download the report, by card or in USDC or SOL.
+                Every gain, loss and figure is free for any wallet. Pay once per tax year to download the report, in SOL or USDC.
               </p>
             </div>
 

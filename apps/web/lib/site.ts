@@ -26,6 +26,7 @@ export const FOOTER: { title: string; links: [string, string][] }[] = [
     links: [
       ["Privacy policy", "/legal/privacy"],
       ["Terms of service", "/legal/terms"],
+      ["Refund policy", "/legal/refunds"],
       ["Disclaimer", "/legal/not-tax-advice"],
       ["Security", "/legal/security"],
       ["Cookie preferences", "/legal/cookie-preferences"],
@@ -37,6 +38,13 @@ export const FOOTER: { title: string; links: [string, string][] }[] = [
  * Contact addresses. null until the founder sets them up; pages then say the channel opens before
  * launch instead of showing a made-up address.
  */
+/** Who runs Writeoff, for the legal pages. null = left out until there is one. */
+export const COMPANY = {
+  name: null as string | null,
+  address: null as string | null,
+  ico: null as string | null,
+};
+
 export const CONTACT = {
   support: null as string | null,
   partners: null as string | null,

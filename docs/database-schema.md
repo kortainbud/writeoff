@@ -20,6 +20,9 @@ Production migrations go through the approved release pipeline (BLUEPRINT §14).
 | 0001 | `0001_event_kind_no_change.sql` | 26 Nov 2026 | `event_kind` gains `no_change`. |
 | 0002 | `0002_calc_and_fixit.sql` | 26 Nov 2026 | `calc_runs`, `disposals` (matched lots inline as JSON), `pool_balances`, `year_summaries`, `fixit_items`, `user_overrides`. RLS + owner-read policy on all 6. |
 | 0003 | `0003_job_heartbeat.sql` | 26 Nov 2026 | `import_jobs.heartbeat_at`, `attempts`; index on (status, heartbeat_at). Workers reclaim running jobs silent for 10 min (max 3 attempts). |
+| 0007 | `0007_purchases.sql` | 21 Dec 2026 | `purchases`: one row per completed payment, written by the server only. Owner-read policy. |
+| 0008 | `0008_report_speed.sql` | 21 Dec 2026 | Index `disposals_run_year_day` replaces `disposals_run_year`; `year_summaries.fees_lamports`. |
+| 0009 | `0009_solana_payments_us_terms.sql` | 22 Dec 2026 | `payment_quotes`: prices offered in SOL or USDC, found on the chain by `reference`. RLS on, no policies (server only). `year_summaries.terms`: US short- and long-term totals. |
 
 ## Access model
 

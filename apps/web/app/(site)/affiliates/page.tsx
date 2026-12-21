@@ -32,7 +32,7 @@ export default function Affiliates() {
       />
       <Closing
         title="Become an affiliate."
-        sub={CONTACT.affiliates ? `Email ${CONTACT.affiliates} to apply.` : "Affiliate applications open before launch."}
+        sub={CONTACT.affiliates ? `Email ${CONTACT.affiliates} to apply.` : "Affiliate applications open soon."}
         href={CONTACT.affiliates ? `mailto:${CONTACT.affiliates}?subject=Writeoff%20affiliate` : "/help#contact"}
         label={CONTACT.affiliates ? "Apply" : "Contact us"}
       />

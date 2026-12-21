@@ -4,6 +4,7 @@ import { periodBounds } from "@writeoff/shared";
 import { events } from "@writeoff/db";
 import { ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
+import { currentRun } from "@/lib/queries";
 
 /**
  * Cost analysis: what trading cost in fees for the year, by type and by month, in lamports (exact).
@@ -16,7 +17,7 @@ const TRADES = sql`${events.kind} in ('buy', 'sell', 'swap_token_token')`;
 export const GET = route(async (req) => {
   const { userId } = await requireUser(req);
   const { year } = Query.parse(Object.fromEntries(new URL(req.url).searchParams));
-  const { start, end } = periodBounds(year);
+  const { start, end } = periodBounds(year, (await currentRun(userId))?.jurisdiction);
   const where = and(eq(events.userId, userId), gte(events.blockTime, start), lt(events.blockTime, end));
   const sums = {
     base: sql<string>`coalesce(sum(${events.feeBase}), 0)::text`,

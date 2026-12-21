@@ -65,6 +65,8 @@ export interface ClassifiedEvent {
   rent: bigint;
   /** True when a third party paid the network fee (gasless/relayer flows, BLUEPRINT G-20). */
   feePaidByOther: boolean;
+  /** The user's wallet that paid the fees, when one did. */
+  feePayer?: string;
   /** True when rent for new token accounts appears to have been funded by the relayer. */
   rentFundedByOther: boolean;
   /**
@@ -212,6 +214,7 @@ export function classify(tx: RawTx, ctx: ClassifyContext): ClassifiedEvent {
     fees,
     rent: rentFundedByOther ? 0n : rent,
     feePaidByOther: !d.userPaidFee,
+    ...(d.userPaidFee ? { feePayer: d.feePayer } : {}),
     rentFundedByOther,
     classifierVersion: CLASSIFIER_VERSION,
   };

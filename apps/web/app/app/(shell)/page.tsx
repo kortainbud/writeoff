@@ -8,7 +8,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { feesLamports, legText, mainLeg, metaFor, SideBadge } from "@/components/trade-bits";
 import { Band, ButtonLink, EmptyState, Figure, KeyChip, Skeleton, TokenBadge } from "@/components/ui";
 import { useEvents, useMe, useSummary, useYearParam } from "@/lib/client/hooks";
-import { count, currencySymbol, gbp, gbp0, plural, sol, timeOnly, dayMonth, ukDeadline, yearLabel } from "@/lib/format";
+import { count, currencySymbol, gbp, gbp0, plural, sol, timeOnly, dayMonth, ukDeadline, usDeadline, yearLabel } from "@/lib/format";
 
 /** Dashboard (UI-DSH): what you owe, then why. */
 export default function Dashboard() {
@@ -37,7 +37,9 @@ export default function Dashboard() {
   const low = f?.estimateLowGbp ?? null;
   const high = f?.estimateHighGbp ?? null;
   const ranged = low !== null && high !== null && low !== high;
-  const pnl = s?.mode === "pnl";
+  const us = s?.mode === "us";
+  // Only UK figures come with a tax estimate; everyone else leads with the net gain.
+  const pnl = s?.mode !== "uk";
 
   const fixN = s.fixitOpen;
   const pricedPct = f?.autoPricedPct ? Number(f.autoPricedPct) : null;
@@ -63,14 +65,15 @@ export default function Dashboard() {
             <div className="lc-card grid items-end gap-6 px-8 py-9 max-sm:px-5 max-sm:py-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div>
                 <span className="font-mono text-xs font-medium uppercase tracking-[.08em] text-stone-500">
-                  {pnl ? <>Net gain · {yearLabel(year)}</> : <>You owe about · {yearLabel(year)} · UK rules</>}
+                  {pnl ? <>Net gain · {yearLabel(year)}{us ? " · US rules" : ""}</> : <>You owe about · {yearLabel(year)} · UK rules</>}
                 </span>
                 <h1 id="owe" className="mt-4">
                   <span className="sr-only">{pnl ? "Net gain" : "You owe about"}</span>
                   <Figure value={pnl ? gbp0(f.netGbp, true) : gbp0(high)} stale={recalculating} className={`font-pixel leading-none text-(--lc-main) ${currencySymbol().length > 1 ? "text-[clamp(2.5rem,1.5rem+3.2vw,4.5rem)]" : "text-[clamp(3.5rem,2rem+5vw,6.5rem)]"}`} />
                 </h1>
                 <p className="mt-4 text-[17px] text-(--lc-subtle)">
-                  {pnl ? <>Gains and losses, oldest buys first · not tax figures</> : null}
+                  {us && f.terms ? <>Short-term <Figure value={gbp0(f.terms.short.gain, true)} stale={recalculating} /> · Long-term <Figure value={gbp0(f.terms.long.gain, true)} stale={recalculating} /> · Due <span className="text-(--lc-main)">{usDeadline(year)}</span></> : null}
+                  {pnl && !us ? <>Gains and losses, oldest buys first · not tax figures</> : null}
                   {!pnl && ranged ? <>Between <Figure value={gbp0(low)} stale={recalculating} /> and <Figure value={gbp0(high)} stale={recalculating} /> · </> : null}
                   {!pnl ? <>Due <span className="text-(--lc-main)">{ukDeadline(year)}</span></> : null}
                   {pricedPct !== null ? <> · <span className="text-[#a7e68f]">{pricedPct.toFixed(pricedPct === 100 ? 0 : 1)}% auto-priced</span></> : null}

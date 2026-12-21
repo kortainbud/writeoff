@@ -12,7 +12,7 @@ const STATEMENT = "Sign in to Writeoff. This only proves you own this wallet. It
  * Sign in with Solana (AUTH-001). Connects a browser wallet, asks it to sign a message (never a
  * transaction), then moves the wallets checked before signing in onto the new account.
  */
-export function WalletSignIn({ className = "lc-btn lc-btn-dark px-4 py-2 text-sm", label = "Sign in with wallet" }: { className?: string; label?: string }) {
+export function WalletSignIn({ className = "lc-btn lc-btn-dark px-4 py-2 text-sm", label = "Sign in with wallet", next }: { className?: string; label?: string; next?: string }) {
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<DetectedWallet[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function WalletSignIn({ className = "lc-btn lc-btn-dark px-4 py-2 text-sm
       });
       await qc.invalidateQueries();
       setOpen(false);
-      router.push(`/app/import/${jobId}`);
+      router.push(`/app/import/${jobId}${next ? `?next=${encodeURIComponent(next)}` : ""}`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       setError(/reject|denied|cancel/i.test(msg) ? "You cancelled the request in your wallet." : msg || "Sign-in didn't complete. Try again.");

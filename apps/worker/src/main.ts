@@ -8,58 +8,18 @@
  *
  *   pnpm --filter @writeoff/worker start
  */
-import { sql } from "drizzle-orm";
-import { createHeliusClient, createTokenBucket, SupabaseRawStore } from "@writeoff/chain";
 import { createDb } from "@writeoff/db";
-import { runImport } from "./import";
-
-const env = (k: string) => {
-  const v = process.env[k];
-  if (!v) throw new Error(`${k} is not set`);
-  return v;
-};
+import { claimJob, importDeps, runImport } from "./runner";
 
 const { db, close } = createDb(undefined, { max: 8 });
-const deps = {
-  db,
-  store: new SupabaseRawStore(env("NEXT_PUBLIC_SUPABASE_URL"), env("SUPABASE_SECRET_KEY")),
-  helius: createHeliusClient({ apiKey: env("HELIUS_API_KEY"), limiter: createTokenBucket(Number(process.env.HELIUS_RPS ?? 50)) }),
-  log: (m: string) => console.log(m),
-};
+const deps = importDeps(db, (m) => console.log(m));
 const concurrency = Number(process.env.WORKER_CONCURRENCY ?? 2);
 const log = (m: string, extra: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg: m, ...extra }));
-
-const MAX_ATTEMPTS = 3;
-
-/**
- * Atomically claim the oldest queued job, or a running job whose worker went silent (no heartbeat
- * for 10 minutes: crash, deploy, network loss). Imports resume from the last stored page.
- * Jobs that have already been attempted MAX_ATTEMPTS times are failed instead of retried forever.
- */
-async function claim(): Promise<string | null> {
-  await db.execute(sql`
-    update import_jobs set status = 'failed', error = 'gave up after repeated interruptions', finished_at = now()
-    where status = 'running' and attempts >= ${MAX_ATTEMPTS}
-      and coalesce(heartbeat_at, started_at, created_at) < now() - interval '10 minutes'`);
-  const rows = await db.execute<{ id: string }>(sql`
-    update import_jobs set status = 'running', started_at = coalesce(started_at, now()), heartbeat_at = now(), attempts = attempts + 1
-    where id = (
-      select id from import_jobs
-      where status = 'queued'
-         or (status = 'running' and attempts < ${MAX_ATTEMPTS}
-             and coalesce(heartbeat_at, started_at, created_at) < now() - interval '10 minutes')
-      order by created_at
-      for update skip locked
-      limit 1
-    )
-    returning id`);
-  return rows[0]?.id ?? null;
-}
 
 let stopping = false;
 async function loop(slot: number) {
   while (!stopping) {
-    const id = await claim().catch((e: unknown) => {
+    const id = await claimJob(db).then((j) => j?.id ?? null).catch((e: unknown) => {
       log("claim failed", { slot, error: String(e) });
       return null;
     });

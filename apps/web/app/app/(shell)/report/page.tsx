@@ -1,10 +1,10 @@
 "use client";
-import { Download, Link2, Lock } from "lucide-react";
+import { Download, Lock } from "lucide-react";
 import Link from "next/link";
 import { useAppHref } from "@/components/shell";
-import { Band, Button, ButtonLink, EmptyState, Figure, KeyChip, PageHead, Panel, Skeleton, TokenBadge, Tip } from "@/components/ui";
-import { useSummary, useTokens, useYearParam } from "@/lib/client/hooks";
-import { count, gbp, gbp0, ukDeadline, yearLabel } from "@/lib/format";
+import { Band, ButtonLink, EmptyState, Figure, KeyChip, PageHead, Panel, Skeleton, TokenBadge } from "@/components/ui";
+import { useBilling, useMe, useSummary, useTokens, useYearParam } from "@/lib/client/hooks";
+import { count, gbp, gbp0, ukDeadline, usDeadline, yearLabel } from "@/lib/format";
 import { recommendedPlan } from "@/lib/plans";
 
 const METHOD = [
@@ -16,6 +16,26 @@ const METHOD = [
   ["Pricing", "Each trade is valued from the SOL or USDC in it, at that minute's SOL price, converted to pounds."],
 ] as const;
 
+/** Everywhere else: gains and losses, oldest buys first. */
+const METHOD_PNL = [
+  ["Oldest first", "Each sale is matched with your oldest remaining buys of that token."],
+  ["Calendar year", "Sales are grouped by calendar year, using UTC dates."],
+  ["Your currency", "Dollar values are converted at the daily European Central Bank rate, when it publishes your currency."],
+  METHOD[3],
+  METHOD[4],
+  ["Pricing", "Each trade is valued from the SOL or USDC in it, at that minute's SOL price."],
+] as const;
+
+/** US: IRS digital asset FAQ (Dec 2025) and the Form 8949 instructions. */
+const METHOD_US = [
+  ["Wallet by wallet", "Each sale uses the oldest coins in the wallet it was sold from. Coins you move between your own wallets keep their original date and cost."],
+  ["Short or long", "Held for more than a year is long-term. Anything else is short-term, and so are coins with no buy on record."],
+  ["Calendar year", "Sales are grouped by calendar year, using US Eastern dates."],
+  ["SOL counts too", "Spending SOL or a stablecoin on a memecoin is also a sale of that SOL or stablecoin."],
+  ["Fees", "Network fees, tips and platform cuts come off the proceeds of what you gave up in the trade. Paying them in SOL is also a small sale of SOL."],
+  ["Pricing", "Each trade is valued in dollars from the SOL or USDC in it, at that minute's SOL price."],
+] as const;
+
 /** Report (UI-REP): the summary is always visible; the downloads need a plan covering the year. */
 export default function Report() {
   const [yearParam] = useYearParam();
@@ -24,6 +44,9 @@ export default function Report() {
   const { data: tok } = useTokens(year);
   const href = useAppHref();
   const f = s?.figures;
+  const { data: me } = useMe();
+  const { data: bill } = useBilling(year, !!f);
+  const unlocked = !!bill?.plan && me?.isAnonymous === false;
 
   if (isLoading) return <div aria-busy><PageHead title="Tax report" lead="Loading your figures…" /><section className="lc-fill"><div className="lc-card h-80 p-6"><Skeleton className="h-full" /></div></section></div>;
   if (!s?.ready || !f) {
@@ -32,25 +55,38 @@ export default function Report() {
   const plan = recommendedPlan(f.swaps);
   const lossesAbs = f.lossesGbp?.replace("-", "") ?? null;
   const pnl = s.mode === "pnl";
+  const us = s.mode === "us";
+  const sells = href("/app/trades", { kind: "sells" });
+  const lines = us && f.terms
+    ? (["short", "long"] as const).flatMap((t) => {
+        const x = f.terms![t];
+        const name = t === "short" ? "Short-term" : "Long-term";
+        return [
+          { k: `${name} proceeds`, v: gbp0(x.proceeds), link: sells },
+          { k: `${name} cost`, v: gbp0(x.cost), link: sells },
+          { k: `${name} gain or loss`, v: gbp0(x.gain, true), link: href("/app/tokens") },
+        ];
+      })
+    : [
+        { k: "Number of disposals", v: count(f.disposals), link: sells },
+        { k: "Disposal proceeds", v: gbp0(f.proceedsGbp), link: sells },
+        { k: "Allowable costs, including fees", v: gbp0(f.costsGbp), link: sells },
+        { k: "Gains in the year, before losses", v: gbp0(f.gainsGbp), link: href("/app/tokens") },
+        { k: "Losses in the year", v: gbp0(lossesAbs), link: href("/app/tokens") },
+      ];
 
   return (
     <>
       <PageHead
-        eyebrow={pnl ? `Gains and losses · ${s.currency ?? ""}` : "Self Assessment · SA108"}
+        eyebrow={us ? "Form 8949 · Schedule D" : pnl ? `Gains and losses · ${s.currency ?? ""}` : "Self Assessment · SA108"}
         title={<>{pnl ? "Gains and losses" : "Tax report"}, {yearLabel(year)}</>}
-        lead={pnl ? <>Every sale this year, matched with your oldest buys first. Use these figures for your tax return; they are not tax advice or a tax calculation for your country.</> : <>Capital gains on cryptoassets, for your Self Assessment return. Due {ukDeadline(year)}.</>}
+        lead={us ? <>Capital gains and losses on digital assets, for your federal return. Due {usDeadline(year)}.</> : pnl ? <>Every sale this year, matched with your oldest buys first. Use these figures for your tax return; they are not tax advice or a tax calculation for your country.</> : <>Capital gains on cryptoassets, for your Self Assessment return. Due {ukDeadline(year)}.</>}
       />
 
       <section className="lc-fill grid gap-2 lg:grid-cols-[1fr_400px]">
         <Panel title={pnl ? "Your year in figures" : "What goes on your return"} mark="#ADEDA5" bodyClass="px-6 pb-6">
           <dl className="divide-y divide-white/8">
-            {[
-              { k: "Number of disposals", v: count(f.disposals), link: href("/app/trades", { kind: "sells" }) },
-              { k: "Disposal proceeds", v: gbp0(f.proceedsGbp), link: href("/app/trades", { kind: "sells" }) },
-              { k: "Allowable costs, including fees", v: gbp0(f.costsGbp), link: href("/app/trades", { kind: "sells" }) },
-              { k: "Gains in the year, before losses", v: gbp0(f.gainsGbp), link: href("/app/tokens") },
-              { k: "Losses in the year", v: gbp0(lossesAbs), link: href("/app/tokens") },
-            ].map((r) => (
+            {lines.map((r) => (
               <div key={r.k} className="flex items-center justify-between gap-4 py-4">
                 <dt className="text-base text-(--lc-subtle)">{r.k}</dt>
                 <dd className="flex items-center gap-4">
@@ -64,7 +100,7 @@ export default function Report() {
               <dd><Figure value={gbp0(f.netGbp, true)} tone="auto" className="font-mono text-[32px] font-[350] tracking-tighter" /></dd>
             </div>
           </dl>
-          {pnl ? null : <p className="mt-5 font-mono text-xs text-stone-500">Box numbers are added once our UK tax adviser has checked the mapping. Whole pounds, as HMRC asks.</p>}
+          {pnl ? null : <p className="mt-5 font-mono text-xs text-stone-500">{us ? "Shown in whole dollars. The totals go on Schedule D; the CSV lists every sale in Form 8949 columns." : "Shown in whole pounds. Match each line to its box on form SA108."}</p>}
         </Panel>
 
         <div className="flex flex-col gap-2">
@@ -73,22 +109,18 @@ export default function Report() {
               Downloads. <span className="text-stone-400">PDF report and CSV exports for {yearLabel(year)}.</span>
             </h2>
             <p className="mt-4 text-sm text-stone-300">
-              Your {count(f.swaps)} swaps fit the <span className="text-white">{plan.name}</span> plan, {pnl ? `$${plan.usd}` : `£${plan.gbp}`} for the year.
+              {unlocked ? <>Unlocked for {yearLabel(year)}. Download as often as you like.</> : <>Your {count(f.swaps)} swaps fit the <span className="text-white">{plan.name}</span> plan, £{plan.gbp} for the year.</>}
             </p>
             <div className="mt-6 flex flex-col gap-2">
-              <Link href={href("/app/checkout")} className="lc-btn lc-btn-green">
-                <Lock size={15} aria-hidden /> Unlock downloads
-              </Link>
-              <Tip content="PDF and CSV files are being built; they arrive before launch.">
-                <span tabIndex={0}>
-                  <Button disabled variant="outline-light" className="w-full"><Download size={15} aria-hidden /> PDF · CSV</Button>
-                </span>
-              </Tip>
-              <Tip content="Read-only link for your accountant, on Trencher and Unlimited. Coming before launch.">
-                <span tabIndex={0}>
-                  <Button disabled variant="ghost" className="w-full text-stone-400"><Link2 size={15} aria-hidden /> Accountant link</Button>
-                </span>
-              </Tip>
+              {unlocked ? (
+                <>
+                  <a href={`/api/report/pdf?year=${year}`} download className="lc-btn lc-btn-green"><Download size={15} aria-hidden /> Download PDF report</a>
+                  <a href={`/api/report/csv?year=${year}`} download className="lc-btn lc-btn-outline"><Download size={15} aria-hidden /> Download CSV of every sale</a>
+                  {me?.activeJob ? <p className="text-sm text-stone-300">Your figures are recalculating. Downloads work again when that finishes.</p> : null}
+                </>
+              ) : (
+                <Link href={href("/app/checkout")} className="lc-btn lc-btn-green"><Lock size={15} aria-hidden /> Unlock downloads</Link>
+              )}
             </div>
           </section>
           {s.fixitOpen > 0 ? (
@@ -151,7 +183,7 @@ export default function Report() {
           <h2 className="app-h2">How we worked it out</h2>
         </div>
         <div className="lc-fill grid grid-cols-3 gap-2 max-lg:grid-cols-2 max-sm:grid-cols-1">
-          {METHOD.map(([k, v], i) => (
+          {(us ? METHOD_US : pnl ? METHOD_PNL : METHOD).map(([k, v], i) => (
             <div key={k} className="lc-card flex min-h-56 flex-col gap-4 p-6">
               <div className="mt-auto flex flex-col gap-4">
                 <span className="lc-card-tag">

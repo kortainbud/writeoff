@@ -54,6 +54,12 @@ export function useTokens(year: string) {
   });
 }
 
+export interface BillingStatus { open: boolean; plan: "standard" | "trencher" | "unlimited" | null; due: Record<string, number> }
+/** Is this year's report unlocked, and what would each plan cost now? */
+export function useBilling(year: string, enabled = true) {
+  return useQuery({ queryKey: ["billing", year], queryFn: () => api<BillingStatus>(`/api/billing/status?year=${year}`), enabled: !!year && enabled });
+}
+
 /** After an answer or settings change: everything derived from the calculation is stale. */
 export function useInvalidateCalc() {
   const qc = useQueryClient();

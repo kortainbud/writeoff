@@ -6,7 +6,7 @@ export interface Me {
   countryCode: string;
   /** Currency the figures are calculated in (GBP for UK; ECB currency or USD elsewhere). */
   currency: string;
-  mode: "uk" | "pnl";
+  mode: "uk" | "us" | "pnl";
   bfLossesGbp: string | null;
   wallets: Wallet[];
   fixitOpen: number;
@@ -19,7 +19,7 @@ export interface Summary {
   fixitOpen: number;
   calcRunId?: string;
   engineVersion?: string;
-  mode?: "uk" | "pnl";
+  mode?: "uk" | "us" | "pnl";
   currency?: string;
   year?: string;
   years?: string[];
@@ -33,6 +33,8 @@ export interface Summary {
     lossesGbp: string | null;
     proceedsGbp: string | null;
     costsGbp: string | null;
+    /** US only: Schedule D totals. */
+    terms: Record<"short" | "long", { disposals: number; proceeds: string; cost: string; gain: string }> | null;
     disposals: number;
     swaps: number;
     autoPricedPct: string | null;

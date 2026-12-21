@@ -25,13 +25,13 @@ export default function Partners() {
         title="How partnering works"
         items={[
           ["Tell us about your practice or product", "Who your clients or users are and how many trade Solana memecoins."],
-          ["We set you up", "A walkthrough of the report and the accountant view, and a way to send clients to Writeoff."],
+          ["We set you up", "A walkthrough of the report, and a way to send clients to Writeoff."],
           ["Your clients file with confidence", "They see their figures free first, and you get a report you can check."],
         ]}
       />
       <Closing
         title="Become a partner."
-        sub={CONTACT.partners ? `Email ${CONTACT.partners} and we'll be in touch.` : "Partner applications open before launch."}
+        sub={CONTACT.partners ? `Email ${CONTACT.partners} and we'll be in touch.` : "Partner applications open soon."}
         href={CONTACT.partners ? `mailto:${CONTACT.partners}?subject=Partner%20with%20Writeoff` : "/help#contact"}
         label={CONTACT.partners ? "Get in touch" : "Contact us"}
       />

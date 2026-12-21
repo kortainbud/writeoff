@@ -1,14 +1,18 @@
 "use client";
 import { Check } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button, PageHead, Segmented, cx } from "@/components/ui";
-import { useMe, useSummary, useYearParam } from "@/lib/client/hooks";
+import { PayPanel } from "@/components/pay-panel";
+import { useAppHref } from "@/components/shell";
+import { ButtonLink, PageHead, cx } from "@/components/ui";
+import { useBilling, useMe, useSummary, useYearParam } from "@/lib/client/hooks";
 import { WalletSignIn } from "@/components/wallet-signin";
 import { count, yearLabel } from "@/lib/format";
 import { PAID_IDS, PLAN_KEY, PLANS, recommendedPlan } from "@/lib/plans";
 
-/** Checkout (UI-CHK): plan picked from the swap count; card or USDC/SOL. Payments aren't wired yet. */
+/** Checkout (UI-CHK): plan picked from the swap count; paid in SOL or USDC from a Solana wallet. */
 export default function Checkout() {
   const [yearParam] = useYearParam();
   const { data: s, isLoading } = useSummary(yearParam);
@@ -26,7 +30,12 @@ export default function Checkout() {
   // A remembered plan that doesn't cover this year's swaps falls back to the one that does.
   const picked = PLANS.find((p) => p.id === pick && (p.limit === null || swaps <= p.limit));
   const chosen = picked ?? rec;
-  const [method, setMethod] = useState<"card" | "crypto">("card");
+  const href = useAppHref();
+  const { data: bill } = useBilling(year, !!s?.figures);
+  const [agreed, setAgreed] = useState(false);
+  const router = useRouter();
+  const list = chosen.gbp;
+  const due = (bill?.due[chosen.id] ?? list * 100) / 100;
 
   if (isLoading) return <div aria-busy><PageHead title="Get your report" lead="Loading…" /><section className="lc-fill"><div className="h-96 rounded-xl bg-neutral-900" /></section></div>;
 
@@ -43,12 +52,9 @@ export default function Checkout() {
           <div className="flex items-start justify-between gap-20 max-md:flex-col max-md:gap-8">
             <h2 className="app-h3 text-pretty">
               <span className="text-white">One price per tax year.</span>{" "}
-              <span className="text-stone-400">Pay by card, or in USDC or SOL with no card fees.</span>
+              <span className="text-stone-400">Pay once from your Solana wallet. No subscription.</span>
             </h2>
-            <div className="flex shrink-0 flex-col items-end gap-3 max-md:items-start">
-              <Segmented label="Pay with" value={method} onChange={setMethod} options={[{ value: "card", label: "Card" }, { value: "crypto", label: "USDC or SOL" }]} />
-              <p className="text-right text-sm text-stone-400 max-md:text-left">{method === "crypto" ? "Pay from any Solana wallet." : "Card payments go through Stripe."}</p>
-            </div>
+            <p className="shrink-0 text-sm text-stone-400">SOL or USDC. Prices are in pounds.</p>
           </div>
 
           <div className="mt-14 grid gap-px overflow-hidden rounded-xl border border-white/15 bg-white/15 sm:grid-cols-3 max-sm:mt-6" role="radiogroup" aria-label="Plan">
@@ -75,7 +81,7 @@ export default function Checkout() {
                     </span>
                     {p.id === rec.id ? <span className="font-mono text-xs text-[#a7e68f]">fits your swaps</span> : null}
                   </span>
-                  <span className="mt-6 font-mono text-[42px] font-[350] leading-none tracking-tighter text-white">{s?.mode === "pnl" ? `$${p.usd}` : `£${p.gbp}`}</span>
+                  <span className="mt-6 font-mono text-[42px] font-[350] leading-none tracking-tighter text-white">£{p.gbp}</span>
                   <span className="mt-2 text-sm text-stone-400">{fits ? p.limitLabel : `Up to ${count(p.limit!)}, you have ${count(swaps)}`}</span>
                   <ul className="mt-6 space-y-2 border-t border-white/15 pt-5 text-sm text-stone-300">
                     {p.includes.map((i) => (
@@ -87,17 +93,37 @@ export default function Checkout() {
             })}
           </div>
 
-          <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-8 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
             <p className="text-lg text-stone-300">
-              <span className="text-white">{chosen.name}</span> for {yearLabel(year)}: <span className="num font-mono text-2xl text-white">{s?.mode === "pnl" ? `$${chosen.usd}` : `£${chosen.gbp}`}</span>
+              <span className="text-white">{chosen.name}</span> for {yearLabel(year)}: <span className="num font-mono text-2xl text-white">£{due}</span>
+              {due < list ? <span className="ml-2 text-sm text-stone-400">£{list} less what you&apos;ve already paid</span> : null}
             </p>
             {me?.isAnonymous !== false ? (
               <div className="flex flex-col items-end gap-2 max-sm:items-start">
-                <WalletSignIn className="lc-btn lc-btn-green" label="Sign in with your wallet to continue" />
-                <span className="text-xs text-stone-400">Reports are only made for wallets you sign in with.</span>
+                <WalletSignIn className="lc-btn lc-btn-green" label="Sign in with your wallet to continue" next={href("/app/checkout", { plan: chosen.id })} />
+                <span className="text-xs text-stone-400">Your report is saved to the wallet you sign in with.</span>
               </div>
             ) : (
-              <Button variant="green" size="lg" disabled>Payments open before launch</Button>
+              <div className="flex w-full max-w-[420px] flex-col items-end gap-4 max-sm:items-start">
+                {bill?.plan && due <= 0 ? (
+                  <ButtonLink href={href("/app/report")} variant="green">Download your report</ButtonLink>
+                ) : (
+                  <>
+                    <label className="flex cursor-pointer items-start gap-3 text-left text-sm text-stone-300">
+                      <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#a7e68f]" />
+                      <span>
+                        I agree to the <Link href="/legal/terms" className="underline underline-offset-4">terms</Link>. I want my report straight away, and understand I lose my 14-day right to cancel once it&apos;s available. Faulty reports are fixed or <Link href="/legal/refunds" className="underline underline-offset-4">refunded</Link>.
+                      </span>
+                    </label>
+                    {bill && !bill.open ? (
+                      <p className="text-sm text-stone-300">Payments open soon.</p>
+                    ) : (
+                      // A new plan or year starts a new payment.
+                      <PayPanel key={`${year}:${chosen.id}`} year={year} plan={chosen.id} pounds={`£${due}`} disabled={!bill || !agreed} onPaid={() => router.push(href("/app/report"))} />
+                    )}
+                  </>
+                )}
+              </div>
             )}
           </div>
         </div>

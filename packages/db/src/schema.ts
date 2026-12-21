@@ -402,7 +402,8 @@ export const disposals = pgTable(
     matches: jsonb("matches").notNull(),
   },
   (t) => [
-    index("disposals_run_year").on(t.calcRunId, t.taxYear),
+    // Also gives report downloads their order (day, id) without sorting.
+    index("disposals_run_year_day").on(t.calcRunId, t.taxYear, t.day, t.id),
     index("disposals_run_asset").on(t.calcRunId, t.asset),
     index("disposals_run_signature").on(t.calcRunId, t.signature),
     ownRows("disposals", "select"),
@@ -449,6 +450,10 @@ export const yearSummaries = pgTable(
     estimateLowGbp: fiat("estimate_low_gbp"),
     estimateHighGbp: fiat("estimate_high_gbp"),
     autoPricedPct: numeric("auto_priced_pct", { precision: 7, scale: 4 }),
+    /** All network, priority, tip and platform fees in the year. Null on runs from before migration 0008. */
+    feesLamports: rawAmount("fees_lamports"),
+    /** US only: Schedule D totals, { short, long } each with disposals, proceeds, cost and gain (decimal strings). */
+    terms: jsonb("terms"),
   },
   (t) => [primaryKey({ columns: [t.calcRunId, t.taxYear] }), ownRows("year_summaries", "select")],
 ).enableRLS();
@@ -495,4 +500,55 @@ export const userOverrides = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [index("user_overrides_user_target").on(t.userId, t.targetType, t.targetId), ownRows("user_overrides", "select")],
+).enableRLS();
+
+// ── Payments (migration 0007) ────────────────────────────────────────────────
+
+export const purchaseStatus = pgEnum("purchase_status", ["paid", "refunded"]);
+
+/**
+ * One row per completed payment, written only by the server after the provider confirms it. Amounts are in
+ * minor units (pence, cents). Kept without the user link when an account is deleted (purchase records).
+ */
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    taxYear: text("tax_year").notNull(),
+    plan: text("plan").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull(),
+    provider: text("provider").notNull(),
+    providerRef: text("provider_ref").notNull().unique(),
+    paymentRef: text("payment_ref"),
+    status: purchaseStatus("status").notNull().default("paid"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("purchases_user").on(t.userId), index("purchases_payment_ref").on(t.paymentRef), ownRows("purchases", "select")],
+).enableRLS();
+
+/**
+ * A price offered for one payment in SOL or USDC. `reference` is a random address added to the payment, so
+ * the server can find it on the chain even if the buyer closes the page. Server-only (no policies).
+ */
+export const paymentQuotes = pgTable(
+  "payment_quotes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    taxYear: text("tax_year").notNull(),
+    plan: text("plan").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull(),
+    /** "SOL" or "USDC"; amountRaw is in its base units. */
+    token: text("token").notNull(),
+    amountRaw: rawAmount("amount_raw").notNull(),
+    recipient: text("recipient").notNull(),
+    reference: text("reference").notNull().unique(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("payment_quotes_user").on(t.userId, t.createdAt)],
 ).enableRLS();

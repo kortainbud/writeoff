@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DraftNotice, Todo } from "../draft";
+import { COMPANY } from "@/lib/site";
+import { Contact } from "../draft";
 
 export const metadata: Metadata = { title: "Privacy policy" };
 
@@ -8,8 +9,7 @@ export default function Privacy() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p className="meta">Last updated 2 December 2026</p>
-      <DraftNotice />
+      <p className="meta">Last updated 22 December 2026</p>
 
       <p>
         Writeoff works out profit, loss and tax figures from Solana wallets. This policy explains what we collect, why, who
@@ -18,9 +18,9 @@ export default function Privacy() {
 
       <h2>Who we are</h2>
       <p>
-        The data controller is <Todo>[company name]</Todo>, <Todo>[registered address]</Todo>, registered with the
-        Information Commissioner&apos;s Office under number <Todo>[ICO registration number]</Todo>. Contact us about privacy
-        at <Todo>[privacy email]</Todo>.
+        Writeoff is the data controller{COMPANY.name ? <>, run by {COMPANY.name}</> : null}{COMPANY.address ? <>, {COMPANY.address}</> : null}
+        {COMPANY.ico ? <>, registered with the Information Commissioner&apos;s Office under number {COMPANY.ico}</> : null}. Contact us
+        about privacy through <Contact />.
       </p>
 
       <h2>What we collect</h2>
@@ -30,7 +30,7 @@ export default function Privacy() {
         <li><strong>Things you tell us:</strong> wallet labels, your country, losses carried from earlier years, and your answers in Fix-it.</li>
         <li><strong>An account identifier.</strong> The free preview uses an anonymous account with no name or email. If you add an email address to your account, we store it.</li>
         <li><strong>Technical data:</strong> IP address and browser details in our hosting provider&apos;s logs, used for security and to stop abuse.</li>
-        <li><strong>Payments</strong>, once they open: card payments are handled by Stripe, and we never see your card number. Crypto payments are recorded on the public blockchain.</li>
+        <li><strong>Payments:</strong> which plan you bought, when, and how much you paid. You pay from your Solana wallet, so we also keep the transaction that paid us. Like every Solana transaction, it is public.</li>
       </ul>
       <p>We do not use advertising trackers, and we do not sell your data.</p>
 
@@ -46,8 +46,7 @@ export default function Privacy() {
 
       <h2>Other people&apos;s wallets</h2>
       <p>
-        Wallet data is public, so anyone can paste any address. We never show wallet addresses on share cards unless you choose
-        to. If you think someone is using Writeoff to profile your wallet, contact us and we will look into it.
+        Wallet data is public, so anyone can paste any address. If you think someone is using Writeoff to profile your wallet, contact us and we will look into it.
       </p>
 
       <h2>Who we share it with</h2>
@@ -57,8 +56,7 @@ export default function Privacy() {
         <tbody>
           <tr><td>Supabase</td><td>Database and sign-in</td><td>London, UK</td></tr>
           <tr><td>Vercel</td><td>Hosting the website</td><td>Global, run by a US company</td></tr>
-          <tr><td>Helius</td><td>Reading Solana transactions (receives the wallet addresses you add)</td><td>US</td></tr>
-          <tr><td>Stripe</td><td>Card payments, once they open</td><td>UK, EU and US</td></tr>
+          <tr><td>Helius</td><td>Reading Solana transactions and checking payments (receives the wallet addresses you add or pay from)</td><td>US</td></tr>
         </tbody>
       </table>
       <p>
@@ -67,15 +65,15 @@ export default function Privacy() {
       </p>
       <p>
         Where data leaves the UK, we rely on the safeguards UK law allows, such as the UK International Data Transfer Agreement
-        or Addendum. <Todo>[Confirm the transfer mechanism in each provider&apos;s data processing agreement.]</Todo>
+        or Addendum.
       </p>
 
       <h2>How long we keep it</h2>
       <ul>
         <li>Your wallets, trades and figures: until you delete them in <Link href="/app/settings">Settings</Link>, or delete your account.</li>
-        <li>Free preview accounts with no email: we plan to delete these after 30 days without a visit. <Todo>[This automatic clean-up is not switched on yet.]</Todo></li>
+        <li>Free preview accounts with no email: deleted automatically after 30 days without a visit.</li>
         <li>Purchase records: six years, as UK law requires. If you delete your account, these are kept without your wallets or figures.</li>
-        <li>Hosting logs: as long as our hosting provider keeps them. <Todo>[Confirm Vercel log retention for our plan.]</Todo></li>
+        <li>Hosting logs: kept by our hosting provider for a short time, then deleted.</li>
       </ul>
 
       <h2>Your rights</h2>

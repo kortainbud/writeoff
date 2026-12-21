@@ -27,13 +27,33 @@ export const SUGGESTED_WALLETS = [
   { name: "Backpack", href: "https://backpack.app/downloads" },
 ] as const;
 
+interface StandardAccount {
+  address: string;
+  chains?: readonly string[];
+}
+/** The parts of a Wallet Standard wallet we use to take a payment. */
+interface StandardWallet {
+  name: string;
+  icon?: string;
+  accounts: readonly StandardAccount[];
+  features: {
+    "standard:connect": { connect(): Promise<{ accounts: readonly StandardAccount[] }> };
+    "solana:signAndSendTransaction": {
+      signAndSendTransaction(input: { account: StandardAccount; transaction: Uint8Array; chain: "solana:mainnet" }): Promise<unknown>;
+    };
+  };
+}
+
 // Icons wallets register through the Wallet Standard (wallet-standard:app-ready / register-wallet events).
 const icons = new Map<string, string>();
+// The same registrations, kept whole for wallets that can send a payment.
+const standard = new Map<string, StandardWallet>();
 let listening = false;
 function collectIcons() {
   if (typeof window === "undefined") return;
   const api = {
-    register: (...wallets: Array<{ name?: string; icon?: string }>) => {
+    register: (...wallets: Array<Partial<StandardWallet>>) => {
+      for (const w of wallets) if (w?.name && w.features?.["standard:connect"] && w.features["solana:signAndSendTransaction"]) standard.set(w.name, w as StandardWallet);
       for (const w of wallets) if (w?.name && typeof w.icon === "string" && w.icon.startsWith("data:image/")) icons.set(w.name.toLowerCase(), w.icon);
       return () => {};
     },
@@ -86,4 +106,27 @@ export function forSupabase(p: InjectedSolana) {
       return out instanceof Uint8Array ? out : out.signature;
     },
   };
+}
+
+export interface PayableWallet {
+  name: string;
+  icon?: string;
+}
+
+/** Installed wallets that can sign and send a payment. */
+export function payableWallets(): PayableWallet[] {
+  collectIcons();
+  return [...standard.values()].map((w) => ({ name: w.name, ...(w.icon?.startsWith("data:image/") ? { icon: w.icon } : {}) }));
+}
+
+/** Connects the wallet, gets the unsigned transfer (base64) for its address, and asks it to sign and send. */
+export async function sendTransfer(p: PayableWallet, transferFor: (payer: string) => Promise<string>): Promise<void> {
+  const w = standard.get(p.name);
+  if (!w) throw new Error("Your wallet isn't responding. Reload the page and try again.");
+  const { accounts } = await w.features["standard:connect"].connect();
+  const all = accounts.length ? accounts : w.accounts;
+  const account = all.find((a) => a.chains?.includes("solana:mainnet")) ?? all[0];
+  if (!account) throw new Error("No account was shared. Choose one in your wallet and try again.");
+  const transaction = Uint8Array.from(atob(await transferFor(account.address)), (c) => c.charCodeAt(0));
+  await w.features["solana:signAndSendTransaction"].signAndSendTransaction({ account, transaction, chain: "solana:mainnet" });
 }

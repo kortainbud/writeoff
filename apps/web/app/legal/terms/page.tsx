@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DraftNotice, Todo } from "../draft";
+import { COMPANY } from "@/lib/site";
+import { Contact } from "../draft";
 
 export const metadata: Metadata = { title: "Terms of service" };
 
@@ -8,13 +9,12 @@ export default function Terms() {
   return (
     <>
       <h1>Terms of service</h1>
-      <p className="meta">Last updated 2 December 2026</p>
-      <DraftNotice />
+      <p className="meta">Last updated 22 December 2026</p>
 
       <p>
-        These terms are an agreement between you and <Todo>[company name]</Todo> (&quot;Writeoff&quot;, &quot;we&quot;). By
+        These terms are an agreement between you and {COMPANY.name ? <>{COMPANY.name} (&quot;Writeoff&quot;, &quot;we&quot;)</> : <>Writeoff (&quot;we&quot;)</>}. By
         using Writeoff you accept them. If you buy a plan as a consumer, nothing here takes away your rights under UK
-        consumer law.
+        consumer law, or under the consumer law of the country you live in.
       </p>
 
       <h2>1. What Writeoff does</h2>
@@ -50,16 +50,19 @@ export default function Terms() {
 
       <h2>6. Plans and payment</h2>
       <ul>
-        <li>Checking a wallet is free. Saving, sharing and downloads need you to sign in with the wallet, and downloads need a paid plan.</li>
+        <li>Checking a wallet is free. Saving your figures needs you to sign in with your wallet, and downloads need a paid plan.</li>
         <li>A plan covers one tax year and a number of swaps in that year, as shown on the <Link href="/#pricing">pricing</Link> section. It is a one-off payment, not a subscription.</li>
-        <li>Prices include any VAT we must charge. <Todo>[Confirm VAT position.]</Todo></li>
+        <li>Prices are in pounds. You pay in SOL or USDC from your own Solana wallet, and see the exact amount before you approve it. Your wallet also charges the usual Solana network fee, which we don&apos;t receive.</li>
+        <li>Send the amount shown, from the checkout page. Payments sent any other way can&apos;t be matched to your account automatically.</li>
+        <li>The price shown at checkout is the full price you pay, including any VAT we must charge.</li>
       </ul>
 
       <h2>7. Your right to cancel</h2>
       <p>
         Reports are digital content. When you buy, we will ask you to agree that the report is made available straight away
         and that you lose your 14-day right to cancel once it is. If the report is faulty, you still have your rights under
-        the Consumer Rights Act 2015. <Todo>[Add refund policy.]</Todo>
+        the Consumer Rights Act 2015: tell us through <Contact /> and we will fix the report, or refund you if we can&apos;t. See our{" "}
+        <Link href="/legal/refunds">refund policy</Link>.
       </p>
 
       <h2>8. Accuracy and our liability</h2>
@@ -83,7 +86,7 @@ export default function Terms() {
       <h2>11. Law</h2>
       <p>
         These terms are governed by the law of England and Wales. If you live elsewhere in the UK, you can also bring a claim
-        in your local courts. Contact us at <Todo>[support email]</Todo>.
+        in your local courts. Contact us through <Contact />.
       </p>
     </>
   );

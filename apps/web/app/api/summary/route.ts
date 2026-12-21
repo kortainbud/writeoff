@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
-import { currentPeriod, periodBounds } from "@writeoff/shared";
+import { currentPeriod, periodBounds, viewMode } from "@writeoff/shared";
 import { disposals, events, fixitItems, yearSummaries } from "@writeoff/db";
 import { dec, ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -23,9 +23,9 @@ export const GET = route(async (req) => {
   if (!run) return ok({ ready: false, fixitOpen: openFixits?.n ?? 0 });
 
   const years = await db.select().from(yearSummaries).where(eq(yearSummaries.calcRunId, run.id)).orderBy(desc(yearSummaries.taxYear));
-  const year = url.searchParams.get("year") ?? years[0]?.taxYear ?? currentPeriod({ method: run.jurisdiction === "UK" ? "uk" : "fifo" });
+  const year = url.searchParams.get("year") ?? years[0]?.taxYear ?? currentPeriod({ method: run.jurisdiction === "UK" ? "uk" : run.jurisdiction === "US" ? "us" : "fifo" });
   const s = years.find((y) => y.taxYear === year);
-  const { start, end } = periodBounds(year);
+  const { start, end } = periodBounds(year, run.jurisdiction);
 
   // Cumulative realised P&L by day, gains by token and fees: three independent reads in parallel.
   const [daily, byToken, [fees]] = await Promise.all([
@@ -40,7 +40,8 @@ export const GET = route(async (req) => {
       .from(disposals)
       .where(and(eq(disposals.calcRunId, run.id), eq(disposals.taxYear, year), eq(disposals.assetRole, "token")))
       .groupBy(disposals.asset),
-    db
+    // Saved with the calculation; only runs from before that was added need the slow sum.
+    s?.feesLamports ? [{ lamports: s.feesLamports }] : db
       .select({
         lamports: sql<string>`coalesce(sum(${events.feeBase} + ${events.feePriority} + ${events.jitoTip} + ${events.platformFee}), 0)::text`,
       })
@@ -64,8 +65,8 @@ export const GET = route(async (req) => {
   return ok({
     ready: true,
     calcRunId: run.id,
-    /** "uk" = HMRC tax figures; "pnl" = gains and losses only (FIFO, calendar year). */
-    mode: run.jurisdiction === "UK" ? "uk" : "pnl",
+    /** "uk" = HMRC tax figures; "us" = IRS figures; "pnl" = gains and losses only (FIFO, calendar year). */
+    mode: viewMode(run.jurisdiction),
     currency: run.currency,
     engineVersion: run.engineVersion,
     year,
@@ -82,6 +83,7 @@ export const GET = route(async (req) => {
           lossesGbp: dec(s.lossesGbp),
           proceedsGbp: dec(s.proceedsGbp),
           costsGbp: dec(s.costsGbp),
+          terms: s.terms ?? null,
           disposals: s.disposals,
           swaps: s.swaps,
           autoPricedPct: dec(s.autoPricedPct),

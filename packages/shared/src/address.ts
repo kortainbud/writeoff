@@ -27,6 +27,25 @@ export function base58Decode(s: string): Uint8Array | null {
   return Uint8Array.from(bytes.reverse());
 }
 
+export function base58Encode(bytes: Uint8Array): string {
+  const digits: number[] = [];
+  for (const b of bytes) {
+    let carry = b;
+    for (let i = 0; i < digits.length; i++) {
+      carry += digits[i]! << 8;
+      digits[i] = carry % 58;
+      carry = Math.floor(carry / 58);
+    }
+    while (carry > 0) {
+      digits.push(carry % 58);
+      carry = Math.floor(carry / 58);
+    }
+  }
+  let zeros = 0;
+  while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+  return "1".repeat(zeros) + digits.reverse().map((d) => ALPHABET[d]).join("");
+}
+
 export function isSolanaAddress(s: string): boolean {
   if (s.length < 32 || s.length > 44) return false;
   return base58Decode(s)?.length === 32;

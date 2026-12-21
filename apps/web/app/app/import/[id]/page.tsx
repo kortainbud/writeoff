@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/count-up";
 import { DotBar, DotRing } from "@/components/dots";
@@ -16,7 +16,7 @@ const STEPS: { key: ImportJob["stage"]; label: string; note: string }[] = [
   { key: "fetching", label: "Fetching", note: "Downloading every transaction from your wallets" },
   { key: "reading", label: "Reading trades", note: "Working out what went in and out of each transaction" },
   { key: "pricing", label: "Pricing", note: "Pricing each trade from the SOL side, at that minute" },
-  { key: "calculating", label: "Calculating", note: "Same-day, 30-day and pool rules, token by token" },
+  { key: "calculating", label: "Calculating", note: "Matching every sale with its buys, token by token" },
 ];
 const ORDER = ["fetching", "reading", "pricing", "calculating", "done"];
 
@@ -24,6 +24,9 @@ const ORDER = ["fetching", "reading", "pricing", "calculating", "done"];
 export default function ImportPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  // Where to go when done, e.g. back to checkout after signing in there. App pages only.
+  const want = useSearchParams().get("next");
+  const next = want && /^\/app\/(?!\/)/.test(want) ? want : "/app";
   const [retrying, setRetrying] = useState(false);
   const { data: job, error } = useQuery({
     queryKey: ["import", id],
@@ -35,10 +38,10 @@ export default function ImportPage() {
   useEffect(() => {
     if (job?.status === "done" && !routed.current) {
       routed.current = true;
-      const t = setTimeout(() => router.replace("/app"), 1400);
+      const t = setTimeout(() => router.replace(next), 1400);
       return () => clearTimeout(t);
     }
-  }, [job?.status, router]);
+  }, [job?.status, router, next]);
 
   // Polite live region, throttled to every 5 s (§9.8).
   const [announce, setAnnounce] = useState("");
@@ -52,7 +55,7 @@ export default function ImportPage() {
   async function retry() {
     setRetrying(true);
     const { jobId } = await api<{ jobId: string }>("/api/imports", { method: "POST" });
-    router.replace(`/app/import/${jobId}`);
+    router.replace(`/app/import/${jobId}${next === "/app" ? "" : `?next=${encodeURIComponent(next)}`}`);
     setRetrying(false);
   }
 
@@ -102,7 +105,7 @@ export default function ImportPage() {
                     {failed
                       ? job?.error ?? "Something went wrong on our side."
                       : done
-                        ? "Your figures are ready. Opening your dashboard."
+                        ? next === "/app" ? "Your figures are ready. Opening your dashboard." : "Your figures are ready. Taking you back."
                         : STEPS.find((s) => s.key === job?.stage)?.note ?? "This usually takes a minute or two."}
                   </p>
                   {failed || error ? (

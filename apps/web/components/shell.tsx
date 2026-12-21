@@ -144,7 +144,7 @@ function ContextBar() {
   const [year] = useYearParam();
   const { data: sum } = useSummary(year);
   const { data: me } = useMe();
-  const pnl = (sum?.mode ?? me?.mode) === "pnl";
+  const mode = sum?.mode ?? me?.mode ?? "uk";
   const cur = sum?.currency ?? me?.currency ?? "GBP";
   return (
     <div className="lc-cell no-scrollbar flex h-12 items-center gap-2 overflow-x-auto whitespace-nowrap font-mono text-[13px]">
@@ -154,13 +154,15 @@ function ContextBar() {
       <span className="hidden text-stone-600 sm:inline" aria-hidden>/</span>
       <Tip
         content={
-          pnl
+          mode === "us"
+            ? "Your figures use IRS rules: oldest buys first in each wallet, split into short-term and long-term. Change country in Settings."
+            : mode === "pnl"
             ? `Gains and losses in ${cur}, by calendar year. Each sale uses your oldest buys first. These are not tax figures. Change country in Settings.`
             : "Your figures use HMRC's rules for cryptoassets: same day, 30 days, then pooled cost. Change country in Settings."
         }
       >
         <Link href={href("/app/settings")} className="hidden rounded px-1 font-medium text-(--lc-muted) hover:text-(--lc-main) sm:inline">
-          {pnl ? `Gains and losses · ${cur}` : "UK tax rules"}
+          {mode === "pnl" ? `Gains and losses · ${cur}` : mode === "us" ? "US tax rules" : "UK tax rules"}
         </Link>
       </Tip>
     </div>

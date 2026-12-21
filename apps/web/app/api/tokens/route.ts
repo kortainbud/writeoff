@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { currentRun, tokenMeta } from "@/lib/queries";
 
 /** Per-token schedule for a tax year (UI-TOK index, report schedule). Memecoins only. */
-const Query = z.object({ year: z.string().regex(/^\d{4}-\d{2}$/) });
+const Query = z.object({ year: z.string().regex(/^\d{4}(-\d{2})?$/) });
 
 export const GET = route(async (req) => {
   const { userId } = await requireUser(req);

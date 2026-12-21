@@ -36,7 +36,7 @@ export const GET = route(async (req) => {
     ? sql<string | null>`(select sum(d.gain_gbp) from ${disposals} d where d.calc_run_id = ${run.id} and d.signature = ${events.signature} and d.asset_role = 'token')`
     : sql<string | null>`null::numeric`;
   if (q.year) {
-    const { start, end } = periodBounds(q.year);
+    const { start, end } = periodBounds(q.year, run?.jurisdiction);
     where.push(gte(events.blockTime, start), lt(events.blockTime, end));
   }
   if (q.kind) where.push(inArray(events.kind, q.kind.split(",") as (typeof events.kind.enumValues)[number][]));

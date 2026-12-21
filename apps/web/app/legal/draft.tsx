@@ -1,13 +1,7 @@
-/** Shown on every legal page until a solicitor has reviewed the text. */
-export function DraftNotice() {
-  return (
-    <p className="draft">
-      Draft for legal review. This text describes how Writeoff works today, but it has not yet been checked by a solicitor.
-      Highlighted items are details still to be filled in.
-    </p>
-  );
-}
+import Link from "next/link";
+import { CONTACT } from "@/lib/site";
 
-export function Todo({ children }: { children: React.ReactNode }) {
-  return <span className="todo">{children}</span>;
+/** How to reach us: the support email once there is one (lib/site.ts), the help page until then. */
+export function Contact() {
+  return CONTACT.support ? <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a> : <Link href="/help#contact">our help page</Link>;
 }

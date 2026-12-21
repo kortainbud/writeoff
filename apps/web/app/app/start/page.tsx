@@ -60,8 +60,9 @@ export default function Start() {
     setBusy(true);
     try {
       await ensureSession();
-      if (fresh.length) await api("/api/wallets", { method: "POST", json: { text: fresh.map((l) => l.a).join("\n") } });
+      // Country first: with no wallets yet it saves the setting without starting a calculation.
       await api("/api/me", { method: "PATCH", json: { countryCode: country, currency: currencyOf(country) } });
+      if (fresh.length) await api("/api/wallets", { method: "POST", json: { text: fresh.map((l) => l.a).join("\n") } });
       const { jobId } = await api<{ jobId: string }>("/api/imports", { method: "POST" });
       router.push(`/app/import/${jobId}`);
     } catch (e) {

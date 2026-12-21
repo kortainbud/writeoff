@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 export const LEGAL_DOCS: [string, string][] = [
   ["Privacy policy", "/legal/privacy"],
   ["Terms of service", "/legal/terms"],
+  ["Refund policy", "/legal/refunds"],
   ["Disclaimer", "/legal/not-tax-advice"],
   ["Security", "/legal/security"],
   ["Cookie policy", "/legal/cookies"],

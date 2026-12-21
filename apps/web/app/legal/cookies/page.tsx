@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DraftNotice } from "../draft";
 
 export const metadata: Metadata = { title: "Cookie policy" };
 
@@ -8,8 +7,7 @@ export default function Cookies() {
   return (
     <>
       <h1>Cookie policy</h1>
-      <p className="meta">Last updated 2 December 2026</p>
-      <DraftNotice />
+      <p className="meta">Last updated 22 December 2026</p>
 
       <p>
         Writeoff only stores what it needs to work. We do not use analytics, advertising or tracking cookies, so we do not
@@ -31,6 +29,12 @@ export default function Cookies() {
             <td>Session storage, strictly necessary</td>
             <td>Carries the wallets you paste on the home page over to the start page.</td>
             <td>Deleted as soon as the start page reads it, or when you close the tab</td>
+          </tr>
+          <tr>
+            <td><code>writeoff:plan</code></td>
+            <td>Session storage, strictly necessary</td>
+            <td>Remembers the plan you picked on the pricing page until you reach checkout.</td>
+            <td>Deleted when you close the tab</td>
           </tr>
         </tbody>
       </table>

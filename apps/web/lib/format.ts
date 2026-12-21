@@ -98,6 +98,9 @@ export function ukDeadline(y: string): string {
   return `31 Jan ${start + 2}`;
 }
 
+/** Federal return deadline for a US tax year: 15 April after it ends. */
+export const usDeadline = (y: string) => `15 Apr ${Number(y) + 1}`;
+
 export function plural(n: number, one: string, many = `${one}s`) {
   return `${count(n)} ${n === 1 ? one : many}`;
 }

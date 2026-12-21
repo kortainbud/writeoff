@@ -21,14 +21,18 @@ function faqFor(loc: Locale): [string, string][] {
   return [
     ["What do I get?", uk
       ? "Your capital gains and losses for the tax year, an estimate of the tax you owe, and the figures for the capital gains pages (SA108) of your Self Assessment return, with every sale listed and explained for your records or your accountant."
+      : loc.tax === "us"
+      ? "Your short-term and long-term gains and losses for the year, laid out for Form 8949 and Schedule D, with every sale listed and explained for your records or your accountant."
       : "Every gain and loss on your Solana memecoin trades for the year, in your currency, with each sale listed and explained, ready for your tax return or your accountant."],
     ["Is this tax advice?", "No. Writeoff is software that does the maths and shows its working. Check your return with a qualified adviser."],
-    ["Which countries can use it?", "Anyone, anywhere. UK traders get full HMRC tax figures and US traders get IRS Form 8949 figures from 15 March 2027. Everywhere else you get every gain and loss in your own currency, ready for your tax return."],
+    ["Which countries can use it?", "Anyone, anywhere. UK traders get full HMRC tax figures and US traders get IRS figures for Form 8949 and Schedule D. Everywhere else you get every gain and loss in your own currency, ready for your tax return."],
     ["Which tax years can I do?", uk ? "The 2025/26 UK tax year is included in every paid plan. Unlimited adds previous years, for replying to an HMRC letter." : "The current tax year is included in every paid plan. Unlimited adds previous years."],
     ["Will moving coins between my own wallets count as selling?", "No. Add all your wallets and transfers between them are ignored."],
     ["What about fees, failed transactions and rent?", "Network fees, priority fees, Jito tips and platform cuts are split out. Failed transactions keep only their fee as a cost. Token-account rent is a deposit you get back, not a gain."],
     ["How do you price pump.fun trades?", `From the trade itself: the SOL or USDC you paid or received, at the SOL price for that minute, converted to your currency. No price list to go missing.`],
     ["Do you need my keys?", "Never. We only read public transaction history from your wallet addresses."],
+    ["How do I pay?", "In SOL or USDC, straight from your Solana wallet. Prices are in pounds, and you see the exact amount before you approve it."],
+    ["What if my report is wrong?", "Tell us and we'll fix it. If we can't, we'll refund you."],
   ];
 }
 
@@ -106,8 +110,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   const uk = loc.tax === "uk", us = loc.tax === "us";
   const RULES = uk ? RULES_UK : RULES_ANY;
   const FAQ = faqFor(loc);
-  const price = (p: (typeof PLANS)[number]) => (loc.priceIn === "gbp" ? `£${p.gbp}` : `$${p.usd}`);
-  const demoCur = { sym: loc.sym, rate: loc.demoRate, numLocale: loc.numLocale, tax: loc.tax, currency: loc.currency };
+  const price = (p: (typeof PLANS)[number]) => `£${p.gbp}`;
   return (
     <>
       <LandingKeys map={KEYS} />
@@ -185,11 +188,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             </div>
           </section>
 
-          {/* Worldwide strip: the visitor's country first, highlighted */}
+          {/* Worldwide strip; the visitor's country is highlighted when it is listed */}
           <section className="border-b border-(--lc-line)">
             <div className="lc-cell flex flex-wrap items-center justify-center gap-2 py-6">
               <span className="mr-2 font-mono text-sm font-medium text-(--lc-muted)">For memecoin traders in</span>
-              {[loc.cc, ...STRIP.filter((c) => c !== loc.cc)].filter((c) => LOCALES[c]).slice(0, 6).map((c) => (
+              {STRIP.slice(0, 6).map((c) => (
                 <span key={c} className={`rounded-md border px-2.5 py-1 font-mono text-xs ${c === loc.cc ? "border-[#a7e68f]/50 text-[#a7e68f]" : "border-(--lc-line) text-(--lc-subtle)"}`}>
                   {LOCALES[c]!.country}
                 </span>
@@ -237,10 +240,10 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             </Feature>
           </div>
           <Feature n="02" title="We work out every gain and loss" lead={uk ? "Each trade is priced in pounds at the minute it happened and matched under HMRC's rules. Fees count as costs and lower your gain." : "Each trade is priced in your currency at the minute it happened and matched with the buys it came from. Fees count as costs and lower your gain."}>
-            <AppDemo kind="trades" cur={demoCur} />
+            <AppDemo kind="trades" />
           </Feature>
-          <Feature n="03" title="Get your tax figures" lead={uk ? "Answer any questions in one click. Then download the figures for your Self Assessment return and a full report for your accountant." : us ? "Answer any questions in one click. Then download your Form 8949 figures and a full report for your accountant." : "Answer any questions in one click. Then download every gain and loss for your tax return, with a full report for your accountant."}>
-            <AppDemo kind="fix" cur={demoCur} />
+          <Feature n="03" title="Get your tax figures" lead={uk ? "Answer any questions in one click. Then download the figures for your Self Assessment return and a full report for your accountant." : us ? "Answer any questions in one click. Then download your Form 8949 and Schedule D figures and a full report for your accountant." : "Answer any questions in one click. Then download every gain and loss for your tax return, with a full report for your accountant."}>
+            <AppDemo kind="fix" />
           </Feature>
 
           {/* 04: the rules, dark split panel */}
@@ -420,7 +423,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <div className="flex items-start justify-between gap-20 max-md:flex-col max-md:gap-8">
                 <h2 className="lc-h4 text-pretty">
                   <span className="text-white">One price per tax year, however many swaps.</span>{" "}
-                  <span className="text-stone-400">Pay by card, or in USDC or SOL with no card fees. We pick the plan from your swap count.</span>
+                  <span className="text-stone-400">Pay once in SOL or USDC. We pick the plan from your swap count.</span>
                 </h2>
                 <div className="flex shrink-0 flex-col items-end gap-3 max-md:items-start">
                   <Link href="/app/start" className="lc-btn lc-btn-light">See your number first</Link>

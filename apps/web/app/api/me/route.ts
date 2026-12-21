@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { modeFor } from "@writeoff/shared";
+import { modeFor, viewMode } from "@writeoff/shared";
 import { eventLegs, fixitItems, users, wallets } from "@writeoff/db";
 import { body, ok, requireUser, route } from "@/lib/api";
 import { db } from "@/lib/db";
@@ -21,7 +21,7 @@ export const GET = route(async (req) => {
     country: u?.country ?? "UK",
     countryCode: u?.countryCode ?? (u?.country === "US" ? "US" : "GB"),
     currency: modeFor(u?.country, u?.displayCurrency).currency,
-    mode: modeFor(u?.country, u?.displayCurrency).method === "uk" ? "uk" : "pnl",
+    mode: viewMode(modeFor(u?.country, u?.displayCurrency).jurisdiction),
     bfLossesGbp: u?.bfLossesGbp ?? null,
     wallets: ws.map((w) => ({ id: w.id, address: w.address, label: w.label, source: w.source })),
     fixitOpen: open?.n ?? 0,
@@ -30,7 +30,7 @@ export const GET = route(async (req) => {
 });
 
 const Patch = z.object({
-  /** ISO 3166-1 alpha-2. GB → UK rules; anything else → gains-and-losses mode (US rules from 15 March). */
+  /** ISO 3166-1 alpha-2. GB → UK rules, US → US rules, anything else → gains-and-losses mode. */
   countryCode: z.string().regex(/^[A-Z]{2}$/).optional(),
   /** ISO 4217; used when the ECB publishes it, otherwise figures are in USD. */
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),

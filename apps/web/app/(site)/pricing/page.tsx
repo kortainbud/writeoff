@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { localeFor } from "@/lib/locale";
 import { Closing } from "../blocks";
 import { PricingPlans } from "./plans";
 
 /** What checking a wallet includes at no cost, and what paying for the year adds (lib/plans.ts). */
 const FREE: [string, string][] = [
   ["Every gain and loss", "Every trade priced from the trade itself, in your currency."],
-  ["UK tax estimate", "HMRC same-day, 30-day and pool matching, with the tax at both rates."],
+  ["UK and US tax rules", "HMRC matching with a tax estimate, or IRS short-term and long-term gains."],
   ["Balance check", "Your trades compared with what each wallet holds on the chain."],
   ["Negative balance warnings", "Anything you sold that we never saw you get is flagged."],
   ["A ledger for every token", "Every movement, the running balance and the gain on each sale."],
@@ -18,20 +16,19 @@ const FREE: [string, string][] = [
 const PAID: [string, string][] = [
   ["Download your tax report", "Every disposal with how it was matched, ready to file or hand over."],
   ["Saved to your wallet sign-in", "Come back any time, on any device."],
-  ["Accountant pack and share link", "On Trencher and Unlimited."],
+  ["PDF report and CSV of every sale", "On every paid plan."],
   ["Previous years and priority support", "On Unlimited."],
 ];
 
 export const metadata: Metadata = { title: "Pricing", description: "One flat price per tax year, however many swaps. Checking any wallet is free." };
 
-export default async function Pricing({ searchParams }: { searchParams: Promise<{ cc?: string }> }) {
-  const loc = localeFor((await searchParams).cc ?? (await headers()).get("x-vercel-ip-country"));
+export default function Pricing() {
   return (
     <>
-      <PricingPlans currency={loc.priceIn === "gbp" ? "gbp" : "usd"} />
+      <PricingPlans />
       <section className="lc-fill">
         <p className="lc-cell text-sm text-(--lc-muted)">
-          Swaps are trades only. Transfers, deposits and failed transactions don&apos;t count towards your plan. Payments open before launch.
+          Swaps are trades only. Transfers, deposits and failed transactions don&apos;t count towards your plan.
         </p>
       </section>
       <section className="lc-fill">

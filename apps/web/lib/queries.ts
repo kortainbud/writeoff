@@ -1,8 +1,10 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { AppError } from "@writeoff/shared";
 import { calcRuns, importJobs, tokens } from "@writeoff/db";
 import { db } from "./db";
+import { isStuck, kick } from "./kick";
 
 export async function currentRun(userId: string) {
   const [run] = await db
@@ -14,16 +16,31 @@ export async function currentRun(userId: string) {
   return run;
 }
 
-/** Queue a refresh/recalculation unless one is already waiting or running (1 per user). */
+/** Most imports and recalculations one account can start in an hour. */
+const JOBS_PER_HOUR = 120;
+
+/**
+ * Queue a refresh/recalculation and start it. Joins a job that is still waiting. If one is already running
+ * it may have read the wallets and answers before this change, so a follow-up is queued behind it.
+ */
 export async function enqueueImport(userId: string): Promise<{ jobId: string; existing: boolean }> {
   const [active] = await db
     .select({ id: importJobs.id })
     .from(importJobs)
-    .where(and(eq(importJobs.userId, userId), inArray(importJobs.status, ["queued", "running"])))
+    .where(and(eq(importJobs.userId, userId), eq(importJobs.status, "queued")))
     .limit(1);
-  if (active) return { jobId: active.id, existing: true };
+  if (active) {
+    after(() => kick(active.id));
+    return { jobId: active.id, existing: true };
+  }
+  const [recent] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(importJobs)
+    .where(and(eq(importJobs.userId, userId), gte(importJobs.createdAt, new Date(Date.now() - 3_600_000))));
+  if ((recent?.n ?? 0) >= JOBS_PER_HOUR) throw new AppError("RATE_LIMITED", "That's a lot of recalculating. Wait a few minutes, then try again.");
   const [job] = await db.insert(importJobs).values({ userId }).returning({ id: importJobs.id });
   if (!job) throw new AppError("INTERNAL", "could not create import job");
+  after(() => kick(job.id));
   return { jobId: job.id, existing: false };
 }
 
@@ -52,10 +69,12 @@ export async function tokenMeta(mints: string[]): Promise<Record<string, TokenMe
 /** The user's queued or running import, if any (drives "Recalculating" states). */
 export async function activeJob(userId: string) {
   const [job] = await db
-    .select({ id: importJobs.id, status: importJobs.status, stage: importJobs.stage })
+    .select({ id: importJobs.id, status: importJobs.status, stage: importJobs.stage, createdAt: importJobs.createdAt, startedAt: importJobs.startedAt, heartbeatAt: importJobs.heartbeatAt })
     .from(importJobs)
     .where(and(eq(importJobs.userId, userId), inArray(importJobs.status, ["queued", "running"])))
-    .orderBy(desc(importJobs.createdAt))
+    .orderBy(importJobs.createdAt)
     .limit(1);
-  return job ?? null;
+  if (!job) return null;
+  if (isStuck(job)) after(() => kick(job.id));
+  return { id: job.id, status: job.status, stage: job.stage };
 }
