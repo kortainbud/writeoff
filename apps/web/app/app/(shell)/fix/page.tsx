@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useState } from "react";
 import { useAppHref } from "@/components/shell";
-import { Address, Band, Button, ButtonLink, EmptyState, Kbd, PageHead, Panel, Skeleton, SolscanLink, TokenBadge, cx } from "@/components/ui";
+import { Address, Band, Button, ButtonLink, EmptyState, Kbd, PageHead, Skeleton, SolscanLink, TokenBadge, cx } from "@/components/ui";
 import { api, ApiError } from "@/lib/client/api";
 import { useFixit, useInvalidateCalc, useMe } from "@/lib/client/hooks";
 import type { FixitChoice, FixitItem, TokenMeta } from "@/lib/client/types";
@@ -177,6 +177,8 @@ export default function Fix() {
 
   const info = group ? GROUP_INFO[group] : null;
   const groupItems = group ? byGroup.get(group)! : [];
+  // Shown under the open questions, and still there once everything is answered.
+  const answeredList = answered.data?.items.length ? <AnsweredList items={answered.data.items} tokens={answered.data.tokens ?? {}} /> : null;
 
   return (
     <>
@@ -201,6 +203,7 @@ export default function Fix() {
 
       <section className="lc-fill flex flex-col gap-2">
         {!left ? (
+          <>
           <Band>
             <EmptyState
               title="Nothing needs you."
@@ -208,43 +211,56 @@ export default function Fix() {
               action={<ButtonLink href={href("/app/report")} variant="primary">See your report <ArrowRight size={14} aria-hidden /></ButtonLink>}
             />
           </Band>
+          {answeredList}
+          </>
         ) : (
-          <>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3" role="tablist" aria-label="Question groups">
-              {GROUPS.map((g) => {
-                const list = byGroup.get(g)!;
-                const n = list.length;
-                const doneN = answeredBy.get(g) ?? 0;
-                if (!n && !doneN) return null;
-                const txs = list.reduce((s, i) => s + covers(i), 0);
-                const active = g === group;
-                return (
-                  <button
-                    key={g}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => pick(g)}
-                    className={cx(
-                      "lc-card flex flex-col items-start p-5 text-left transition-colors max-sm:p-4",
-                      active ? "ring-2 ring-[#e7e5e4]" : "hover:bg-white/[0.03]",
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-[14px] font-medium text-(--lc-main)">
-                      <span className="size-2" style={{ background: GROUP_INFO[g].mark }} aria-hidden />
-                      {GROUP_INFO[g].title}
-                    </span>
-                    <span className="mt-3 font-mono text-[28px] font-[350] leading-none tracking-tight text-(--lc-main) max-sm:text-[24px]">{n ? count(n) : <Check size={24} className="text-[#a7e68f]" aria-label="Done" />}</span>
-                    <span className="mt-2 text-[12.5px] text-(--lc-muted)">
-                      {n ? `${count(txs)} ${txs === 1 ? "transaction" : "transactions"}` : "All answered"}
-                      {n && doneN ? ` · ${count(doneN)} done` : ""}
-                    </span>
-                    {n && g === nonEmpty[0] && !active ? <span className="mt-2 font-mono text-[11px] uppercase tracking-[.06em] text-[#a7e68f]">Start here</span> : null}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 lg:grid-cols-[280px_minmax(0,1fr)]">
+            {/* Groups: a sidebar on desktop, a scrolling row on small screens. */}
+            <nav className="lc-card min-w-0 p-2 lg:sticky lg:top-24" aria-label="Question groups">
+              <p className="px-3 pb-2 pt-3 font-mono text-[11px] uppercase tracking-[.08em] text-stone-500 max-lg:hidden">Groups</p>
+              <div className="flex gap-1 overflow-x-auto lg:flex-col">
+                {GROUPS.map((g) => {
+                  const list = byGroup.get(g)!;
+                  const n = list.length;
+                  const doneN = answeredBy.get(g) ?? 0;
+                  if (!n && !doneN) return null;
+                  const txs = list.reduce((s, i) => s + covers(i), 0);
+                  const active = g === group;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-current={active ? "true" : undefined}
+                      disabled={!n}
+                      onClick={() => pick(g)}
+                      className={cx(
+                        "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors max-lg:pr-4",
+                        active ? "bg-white/[0.07]" : n ? "hover:bg-white/[0.03]" : "",
+                      )}
+                    >
+                      <span className="size-2 shrink-0" style={{ background: GROUP_INFO[g].mark }} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className={cx("block whitespace-nowrap text-[14px] font-medium", active ? "text-(--lc-main)" : "text-(--lc-subtle)")}>{GROUP_INFO[g].title}</span>
+                        <span className="block whitespace-nowrap text-[12px] text-(--lc-muted)">
+                          {n ? `${count(txs)} ${txs === 1 ? "transaction" : "transactions"}` : "All answered"}
+                          {n && doneN ? ` · ${count(doneN)} done` : ""}
+                        </span>
+                      </span>
+                      {n ? (
+                        <span className={cx("num shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[12px]", active ? "bg-[#e7e5e4] text-[#1c1917]" : "bg-white/8 text-(--lc-main)")}>{count(n)}</span>
+                      ) : (
+                        <Check size={15} className="shrink-0 text-[#a7e68f]" aria-label="Done" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 border-t border-white/8 px-3 pb-2 pt-3 text-[12px] leading-relaxed text-(--lc-muted) max-lg:hidden">
+                The number is how many questions are open. Answering one can cover many transactions.
+              </p>
+            </nav>
 
+            <div className="flex min-w-0 flex-col gap-2">
             {group && info ? (
               view === "one" && item ? (
                 <>
@@ -272,37 +288,45 @@ export default function Fix() {
                 />
               )
             ) : null}
-          </>
+              {answeredList}
+            </div>
+          </div>
         )}
-
-        {answered.data?.items.length ? (
-          <Panel title="Answered" mark="#ADEDA5" bodyClass="px-6 pb-3">
-            <ul className="divide-y divide-white/8 text-[15px]">
-              {answered.data.items.slice(0, 25).map((i) => {
-                const picked = i.payload.choices.find((c) => c.id === i.answer?.choiceId);
-                const label = picked ? choiceLabel(picked, answered.data?.tokens ?? {}) : i.answer?.choiceId;
-                return (
-                  <li key={i.id} className="flex items-center justify-between gap-3 py-3">
-                    <span className="min-w-0 truncate text-(--lc-muted)">
-                      {i.payload.question}
-                      {i.payload.counterparty ? <span className="ml-1.5 font-mono text-xs text-stone-500">{i.payload.counterparty.slice(0, 4)}…{i.payload.counterparty.slice(-4)}</span> : null}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-(--lc-main)">
-                      <Check size={14} className="text-[#a7e68f]" aria-hidden /> {label}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            {answered.data.items.length > 25 ? <p className="pb-2 pt-1 text-sm text-(--lc-muted)">and {count(answered.data.items.length - 25)} more</p> : null}
-          </Panel>
-        ) : null}
       </section>
     </>
   );
 }
 
 /** One group as a list: filters, tick boxes and one answer for many, or open any row to go one by one. */
+/** Everything already answered, folded away until asked for. */
+function AnsweredList({ items, tokens }: { items: FixitItem[]; tokens: Record<string, TokenMeta> }) {
+  return (
+    <details className="lc-card group/ans">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-6 py-4 text-[14px] text-(--lc-subtle) hover:text-(--lc-main) max-sm:px-4">
+        <span className="flex items-center gap-2"><Check size={14} className="text-[#a7e68f]" aria-hidden /> {count(items.length)} answered</span>
+        <span className="text-[13px] text-(--lc-muted) group-open/ans:hidden">Show</span>
+        <span className="hidden text-[13px] text-(--lc-muted) group-open/ans:inline">Hide</span>
+      </summary>
+      <ul className="divide-y divide-white/8 border-t border-white/8 px-6 text-[14px] max-sm:px-4">
+        {items.slice(0, 25).map((i) => {
+          const picked = i.payload.choices.find((c) => c.id === i.answer?.choiceId);
+          const label = picked ? choiceLabel(picked, tokens) : i.answer?.choiceId;
+          return (
+            <li key={i.id} className="flex items-center justify-between gap-3 py-3">
+              <span className="min-w-0 truncate text-(--lc-muted)">
+                {i.payload.question}
+                {i.payload.counterparty ? <span className="ml-1.5 font-mono text-xs text-stone-500">{i.payload.counterparty.slice(0, 4)}…{i.payload.counterparty.slice(-4)}</span> : null}
+              </span>
+              <span className="shrink-0 text-(--lc-main)">{label}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {items.length > 25 ? <p className="px-6 pb-4 pt-1 text-sm text-(--lc-muted) max-sm:px-4">and {count(items.length - 25)} more</p> : null}
+    </details>
+  );
+}
+
 function GroupList({
   group, all, shown, tokens, size, setSize, token, setToken, onOpen, onAnswered,
 }: {
@@ -372,7 +396,7 @@ function GroupList({
     <div className="lc-card overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/8 px-6 py-5 max-sm:px-4">
         <div className="min-w-0 max-w-[62ch]">
-          <h2 className="flex items-center gap-2 text-[18px] font-semibold tracking-tight text-(--lc-main)">
+          <h2 className="flex items-center gap-2 app-h2">
             <span className="size-2" style={{ background: info.mark }} aria-hidden />
             {info.title}
           </h2>

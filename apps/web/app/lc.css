@@ -187,3 +187,9 @@
 .legal .draft{margin-top:1.5rem;border:1px solid #ffd54155;background:#ffd5410f;color:#f5e6a8;border-radius:10px;padding:.75rem 1rem;font-size:14px}
 .legal .todo{background:#ffd54126;color:#ffe58a;padding:0 .25em;border-radius:3px}
 }
+
+/* App type scale (signed-in pages). Page title > section title > card label > body. */
+.app-h1{color:var(--lc-main);letter-spacing:-.04em;text-wrap-style:balance;font-size:clamp(2rem,1.6rem + 1.2vw,2.5rem);font-weight:600;line-height:1.05}
+.app-h2{color:var(--lc-main);letter-spacing:-.02em;font-size:1.25rem;font-weight:600;line-height:1.2}
+.app-h3{letter-spacing:-.02em;text-wrap-style:balance;font-size:1.5rem;font-weight:500;line-height:1.2}
+.app-lead{color:var(--lc-muted);letter-spacing:-.01em;font-size:1.0625rem;line-height:1.45}

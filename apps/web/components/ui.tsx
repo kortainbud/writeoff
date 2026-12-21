@@ -321,14 +321,14 @@ export function SectionHead({ n, title, lead, action }: { n: string; title: Reac
   );
 }
 
-/** Page opener: the reference's section heading cell (.lc-cell + .lc-h2 + lead). */
+/** Page opener: the reference's section heading cell (.lc-cell + .app-h1 + lead). */
 export function PageHead({ title, lead, action, eyebrow }: { title: ReactNode; lead?: ReactNode; action?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <div className="lc-cell flex flex-wrap items-end justify-between gap-6 pb-10 pt-14 max-sm:pb-8 max-sm:pt-10">
+    <div className="lc-cell flex flex-wrap items-end justify-between gap-6 pb-8 pt-12 max-sm:pb-6 max-sm:pt-8">
       <div className="min-w-0">
-        {eyebrow ? <p className="mb-4 font-mono text-sm font-medium text-(--lc-muted)">{eyebrow}</p> : null}
-        <h1 className="lc-h2">{title}</h1>
-        {lead ? <p className="lc-lead mt-4 max-w-[52ch]">{lead}</p> : null}
+        {eyebrow ? <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[.08em] text-stone-500">{eyebrow}</p> : null}
+        <h1 className="app-h1">{title}</h1>
+        {lead ? <p className="app-lead mt-3 max-w-[60ch]">{lead}</p> : null}
       </div>
       {action ? <div className="flex flex-wrap items-center gap-3">{action}</div> : null}
     </div>

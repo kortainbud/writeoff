@@ -53,11 +53,11 @@ export default function Settings() {
 /** A settings group in the reference's FAQ layout: title left, rows right. */
 function Group({ title, body, action, children }: { title: string; body: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="lc-cell py-14 max-sm:py-10">
+    <section className="lc-cell py-10 max-sm:py-8">
       <div className="grid grid-cols-[0.8fr_1.4fr] gap-12 max-lg:grid-cols-1 max-lg:gap-6">
         <div>
-          <h2 className="lc-h3">{title}</h2>
-          <p className="mt-3 max-w-[32ch] text-base text-(--lc-muted)">{body}</p>
+          <h2 className="app-h2">{title}</h2>
+          <p className="mt-2 max-w-[36ch] text-[14px] leading-relaxed text-(--lc-muted)">{body}</p>
           {action ? <div className="mt-5">{action}</div> : null}
         </div>
         <div className="border-t border-(--lc-line)">{children}</div>

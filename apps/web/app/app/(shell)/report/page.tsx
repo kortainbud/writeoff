@@ -69,7 +69,7 @@ export default function Report() {
 
         <div className="flex flex-col gap-2">
           <section id="downloads" className="lc-scheme-light relative scroll-mt-24 overflow-hidden rounded-xl bg-[#0b1d0b] p-8 max-sm:p-6">
-            <h2 className="lc-h4 text-white">
+            <h2 className="app-h3 text-white">
               Downloads. <span className="text-stone-400">PDF report and CSV exports for {yearLabel(year)}.</span>
             </h2>
             <p className="mt-4 text-sm text-stone-300">
@@ -147,8 +147,8 @@ export default function Report() {
       </section>
 
       <section>
-        <div className="lc-cell py-12 max-sm:py-10">
-          <h2 className="lc-h2">How we worked it out</h2>
+        <div className="lc-cell py-10 max-sm:py-8">
+          <h2 className="app-h2">How we worked it out</h2>
         </div>
         <div className="lc-fill grid grid-cols-3 gap-2 max-lg:grid-cols-2 max-sm:grid-cols-1">
           {METHOD.map(([k, v], i) => (

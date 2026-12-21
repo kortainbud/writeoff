@@ -39,9 +39,9 @@ export default function Checkout() {
       />
 
       <section className="lc-fill">
-        <div className="lc-scheme-light overflow-hidden rounded-xl bg-neutral-900 px-16 py-16 max-sm:px-6 max-sm:py-6">
+        <div className="lc-scheme-light rounded-xl bg-neutral-900 px-16 py-16 max-sm:px-6 max-sm:py-6">
           <div className="flex items-start justify-between gap-20 max-md:flex-col max-md:gap-8">
-            <h2 className="lc-h4 text-pretty">
+            <h2 className="app-h3 text-pretty">
               <span className="text-white">One price per tax year.</span>{" "}
               <span className="text-stone-400">Pay by card, or in USDC or SOL with no card fees.</span>
             </h2>

@@ -2,8 +2,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useAppHref } from "@/components/shell";
-import { DotBar, DotColumnChart, DotMeter, DotRing } from "@/components/dots";
-import { Halftone } from "@/components/landing/halftone";
+import { DotBar, DotColumnChart, DotMeter } from "@/components/dots";
 import type { IconKey } from "@/components/landing/icons";
 import { PixelIcon } from "@/components/pixel-icon";
 import { feesLamports, legText, mainLeg, metaFor, SideBadge } from "@/components/trade-bits";
@@ -59,10 +58,10 @@ export default function Dashboard() {
         </section>
       ) : (
         <>
-          {/* Hero card: the number, over a live halftone (Warden's overview pattern, Writeoff colours). */}
+          {/* Hero: the number on the left; what to do next on the right. */}
           <section className="lc-fill flex flex-col gap-2">
-            <div className="lc-card relative grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_260px]">
-              <div className="px-8 py-9 max-sm:px-5 max-sm:py-7">
+            <div className="lc-card grid items-end gap-6 px-8 py-9 max-sm:px-5 max-sm:py-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <div>
                 <span className="font-mono text-xs font-medium uppercase tracking-[.08em] text-stone-500">
                   {pnl ? <>Net gain · {yearLabel(year)}</> : <>You owe about · {yearLabel(year)} · UK rules</>}
                 </span>
@@ -77,23 +76,25 @@ export default function Dashboard() {
                   {pricedPct !== null ? <> · <span className="text-[#a7e68f]">{pricedPct.toFixed(pricedPct === 100 ? 0 : 1)}% auto-priced</span></> : null}
                 </p>
               </div>
-              <div className="flex flex-col justify-end px-8 pb-9 max-sm:px-5 max-sm:pb-7 lg:pt-9">
-                <p className="max-w-[380px] text-[15px] leading-relaxed text-(--lc-subtle)">
-                  {fixN > 0 ? `${plural(fixN, "thing needs", "things need")} your answer before the figures are final. Each one takes a click.` : "Nothing needs you. Your report is ready to download."}
+              <div className="flex flex-col lg:items-end lg:text-right">
+                {fixN > 0 ? (
+                  <p className="flex items-center gap-2 font-mono text-[13px] text-[#ffd541] lg:justify-end">
+                    <span className="size-1.5 rounded-full bg-[#ffd541]" aria-hidden /> {plural(fixN, "question", "questions")} open
+                  </p>
+                ) : null}
+                <p className="mt-2 max-w-[420px] text-balance text-[15px] leading-relaxed text-(--lc-subtle)">
+                  {fixN > 0 ? "Answer them before the figures are final. Each one takes a click." : "Nothing needs you. Your report is ready to download."}
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2 lg:justify-end">
                   {fixN > 0 ? (
                     <>
-                      <ButtonLink href={href("/app/fix")} variant="green">Review Fix-it <KeyChip>F</KeyChip></ButtonLink>
                       <ButtonLink href={href("/app/report")} variant="secondary">Report</ButtonLink>
+                      <ButtonLink href={href("/app/fix")} variant="green">Review Fix-it <KeyChip>F</KeyChip></ButtonLink>
                     </>
                   ) : (
                     <ButtonLink href={href("/app/report")} variant="green">Download report <KeyChip>D</KeyChip></ButtonLink>
                   )}
                 </div>
-              </div>
-              <div className="relative hidden items-center justify-center border-l border-white/8 lg:flex" aria-hidden>
-                <Halftone variant="radial" color="#a7e68f" size={220} />
               </div>
             </div>
 
@@ -109,34 +110,9 @@ export default function Dashboard() {
                 value={<span className="num">{sol(f.feesLamports, BigInt(f.feesLamports) < 1_000_000_000n ? 4 : 2)}<span className="ml-1 text-base text-stone-500">SOL</span></span>} sub="network, priority, tips" />
             </div>
 
-            {/* Is the history complete, and what did it cost: the tools behind the figures. */}
-            <div className="grid gap-2 md:grid-cols-3">
-              <ToolTile href={href("/app/checks")} icon="report" title="Balance check" body="Compare your trades with what each wallet holds on the chain." />
-              <ToolTile href={href("/app/tokens")} icon="swap" title="Token ledgers" body="Every movement and running balance, token by token." />
-              <ToolTile href={href("/app/costs")} icon="coin" title="Fees and costs" body={`${sol(f.feesLamports, BigInt(f.feesLamports) < 1_000_000_000n ? 4 : 2)} SOL in fees this year, by type and month.`} />
-            </div>
-
-            <div className="grid gap-2 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-              <Card title="Profit and loss" sub={`Running total of realised gains, ${yearLabel(year)}`} mark="#ADEDA5">
-                {s.pnlSeries && s.pnlSeries.length > 1 ? <DotColumnChart series={s.pnlSeries} height={220} /> : <EmptyState title="Not enough sales to chart yet" />}
-              </Card>
-              <Card title="Fix-it" sub="Questions only you can answer" mark="#ffd541" className="max-xl:order-first" action={<CardLink href={href("/app/fix")}>Open</CardLink>}>
-                <div className="flex items-center gap-6">
-                  <DotRing value={pricedPct !== null ? pricedPct / 100 : 0} size={132} label={pricedPct !== null ? `${pricedPct.toFixed(0)}% priced automatically` : "Pricing"} />
-                  <div className="min-w-0">
-                    <p className="font-pixel text-5xl leading-none text-(--lc-main)">{count(fixN)}</p>
-                    <p className="mt-2 text-sm text-(--lc-muted)">{fixN > 0 ? "open questions" : "all clear"}</p>
-                    {fixN > 0 ? (
-                      <DotMeter className="mt-4" rows={2} size={4} gap={2} total={Math.max(20, Math.ceil(Math.min(fixN, 40) / 2) * 2)} segments={[{ value: Math.min(fixN, 40), tone: "warn" }]} label={`${fixN} open`} />
-                    ) : null}
-                  </div>
-                </div>
-                <ul className="mt-6 space-y-2 border-t border-white/8 pt-4 font-mono text-[12.5px] text-(--lc-muted)">
-                  <li className="flex justify-between"><span>priced automatically</span><span className="text-(--lc-main)">{pricedPct !== null ? `${pricedPct.toFixed(pricedPct === 100 ? 0 : 1)}%` : "—"}</span></li>
-                  <li className="flex justify-between"><span>answers change figures</span><span className="text-(--lc-main)">{fixN > 0 ? "yes" : "—"}</span></li>
-                </ul>
-              </Card>
-            </div>
+            <Card title="Profit and loss" sub={`Running total of realised gains, ${yearLabel(year)}`} mark="#ADEDA5">
+              {s.pnlSeries && s.pnlSeries.length > 1 ? <DotColumnChart series={s.pnlSeries} height={200} /> : <EmptyState title="Not enough sales to chart yet" />}
+            </Card>
 
             <div className="grid gap-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
               <Card title="Winners and losers" sub="Tokens that moved your number most" mark="#9D8FE6" action={<CardLink href={href("/app/tokens")}>All tokens</CardLink>}>
@@ -146,6 +122,14 @@ export default function Dashboard() {
                 <RecentTrades year={year} />
               </Card>
             </div>
+
+            <p className="px-2 pt-4 font-mono text-[11px] uppercase tracking-[.08em] text-stone-500">Check your history</p>
+            <div className="grid gap-2 md:grid-cols-3">
+              <ToolTile href={href("/app/checks")} icon="report" title="Balance check" body="Compare your trades with what each wallet holds on the chain." />
+              <ToolTile href={href("/app/tokens")} icon="swap" title="Token ledgers" body="Every movement and running balance, token by token." />
+              <ToolTile href={href("/app/costs")} icon="coin" title="Fees and costs" body={`${sol(f.feesLamports, BigInt(f.feesLamports) < 1_000_000_000n ? 4 : 2)} SOL in fees this year, by type and month.`} />
+            </div>
+
           </section>
         </>
       )}
@@ -186,10 +170,10 @@ function Card({ title, sub, mark, action, className, children }: { title: string
     <section className={`lc-card min-w-0 p-6 max-sm:p-4 ${className ?? ""}`}>
       <header className="mb-5 flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight text-(--lc-main)">
-            <span style={{ color: mark }} aria-hidden>✲</span>{title}
+          <h2 className="lc-card-tag">
+            <span className="lc-card-tag-mark" style={{ color: mark }} aria-hidden>✲</span>{title}
           </h2>
-          {sub ? <p className="mt-0.5 text-[13px] text-(--lc-muted)">{sub}</p> : null}
+          {sub ? <p className="mt-2 text-[13px] text-(--lc-muted)">{sub}</p> : null}
         </div>
         {action}
       </header>
@@ -227,7 +211,7 @@ function MoversList({ items, stale }: { items: { asset: string; gain: string | n
 
 function RecentTrades({ year }: { year: string }) {
   const href = useAppHref();
-  const { data, isLoading } = useEvents({ year, kind: "buy,sell,swap_token_token" }, { limit: 8 });
+  const { data, isLoading } = useEvents({ year, kind: "buy,sell,swap_token_token" }, { limit: 10 });
   const page = data?.pages[0];
   if (isLoading) return <div className="space-y-2 py-1">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-8" />)}</div>;
   if (!page?.items.length) return <EmptyState title="No trades this year" />;
@@ -277,7 +261,7 @@ function DashboardSkeleton() {
       <section className="lc-fill flex flex-col gap-2">
         <div className="lc-card h-[230px] p-8"><Skeleton className="h-4 w-56" /><Skeleton className="mt-5 h-20 w-64" /></div>
         <div className="lc-card h-[110px]" />
-        <div className="grid gap-2 xl:grid-cols-[1.7fr_1fr]"><div className="lc-card h-[320px]" /><div className="lc-card h-[320px]" /></div>
+        <div className="lc-card h-[300px]" />
       </section>
     </div>
   );

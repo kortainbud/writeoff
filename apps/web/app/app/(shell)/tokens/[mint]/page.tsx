@@ -44,7 +44,7 @@ export default function TokenPage() {
           </Link>
           <div className="flex items-center gap-4">
             {isLoading ? <Skeleton className="h-12 w-12 rounded-full" /> : <TokenIcon symbol={t?.symbol ?? null} iconUrl={t?.iconUrl ?? null} size={48} />}
-            <h1 className="lc-h2">{isLoading ? "…" : name}</h1>
+            <h1 className="app-h1">{isLoading ? "…" : name}</h1>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3 text-base text-(--lc-muted)">
             {t?.name && t.name !== t.symbol ? <span>{t.name}</span> : null}

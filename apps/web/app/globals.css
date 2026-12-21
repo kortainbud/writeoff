@@ -81,6 +81,9 @@
 @layer base {
   * { border-color: var(--border); }
   html, body { background-color: var(--bg); color: var(--text); }
+  /* Keep room for the scrollbar on every page, so pages don't jump sideways when content loads and a scrollbar
+     appears (browsers with always-visible scrollbars). No rubber-band past the footer. */
+  html { scrollbar-gutter: stable; overscroll-behavior-y: none; }
   body { font-family: var(--font-sans); font-size: 14px; line-height: 1.45; letter-spacing: -0.01em; font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
   h1 { letter-spacing: -0.05em; font-weight: 600; line-height: 1; text-wrap: balance; }
   h2, h3 { text-wrap: balance; }

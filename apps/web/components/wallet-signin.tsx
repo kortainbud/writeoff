@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
-import { detectWallets, forSupabase, type DetectedWallet } from "@/lib/client/solana-wallets";
+import { detectWallets, forSupabase, SUGGESTED_WALLETS, type DetectedWallet } from "@/lib/client/solana-wallets";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 const STATEMENT = "Sign in to Writeoff. This only proves you own this wallet. It is not a transaction and costs nothing.";
@@ -17,6 +17,8 @@ export function WalletSignIn({ className = "lc-btn lc-btn-dark px-4 py-2 text-sm
   const [found, setFound] = useState<DetectedWallet[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Open upwards when there isn't room below the button (e.g. near the bottom of a card or the screen).
+  const [up, setUp] = useState(false);
   const qc = useQueryClient();
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
@@ -69,30 +71,57 @@ export function WalletSignIn({ className = "lc-btn lc-btn-dark px-4 py-2 text-sm
         onClick={() => {
           setFound(detectWallets());
           setError(null);
+          const r = box.current?.getBoundingClientRect();
+          setUp(!!r && window.innerHeight - r.bottom < 300 && r.top > 300);
           setOpen((o) => !o);
+          // Wallets that answer the Wallet Standard call a moment later bring their icons.
+          setTimeout(() => setFound(detectWallets()), 150);
         }}
       >
         {label}
       </button>
       {open ? (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[300px] rounded-xl border border-(--lc-line) bg-[#1c1917] p-2 text-left shadow-2xl">
+        <div className={`absolute right-0 z-50 w-[300px] rounded-xl border border-(--lc-line) bg-[#1c1917] p-2 text-left shadow-2xl max-sm:left-0 max-sm:right-auto ${up ? "bottom-full mb-2" : "top-full mt-2"}`}>
           {found.length ? (
-            found.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                disabled={busy !== null}
-                onClick={() => signIn(w)}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-(--lc-main) hover:bg-white/5 disabled:opacity-60"
-              >
-                {w.name}
-                <span className="font-mono text-xs text-(--lc-muted)">{busy === w.id ? "check your wallet…" : "detected"}</span>
-              </button>
-            ))
+            <>
+              <p className="px-3 pb-1 pt-1.5 font-mono text-[11px] uppercase tracking-[.06em] text-(--lc-muted)">Choose a wallet</p>
+              {found.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => signIn(w)}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-(--lc-main) hover:bg-white/5 disabled:opacity-60"
+                >
+                  {w.icon ? (
+                    <img src={w.icon} alt="" width={24} height={24} className="size-6 shrink-0 rounded-md" />
+                  ) : (
+                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white/10 text-[11px] font-semibold" aria-hidden>{w.name[0]}</span>
+                  )}
+                  <span className="flex-1">{w.name}</span>
+                  <span className="font-mono text-xs text-(--lc-muted)">{busy === w.id ? "check your wallet…" : "detected"}</span>
+                </button>
+              ))}
+            </>
           ) : (
-            <p className="px-3 py-2.5 text-sm text-(--lc-subtle)">No Solana wallet found in this browser. Install Phantom, Solflare or Backpack, then try again.</p>
+            <>
+              <p className="px-3 pb-2 pt-2 text-sm leading-relaxed text-(--lc-subtle)">You need a Solana wallet to sign in. Get one of these, then come back and try again.</p>
+              {SUGGESTED_WALLETS.map((w) => (
+                <a
+                  key={w.name}
+                  href={w.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-(--lc-main) no-underline hover:bg-white/5"
+                >
+                  <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white/10 text-[11px] font-semibold" aria-hidden>{w.name[0]}</span>
+                  <span className="flex-1">{w.name}</span>
+                  <span className="font-mono text-xs text-(--lc-muted)">Get it ↗</span>
+                </a>
+              ))}
+            </>
           )}
-          <p className="border-t border-(--lc-line) px-3 pb-1 pt-2.5 text-xs leading-5 text-(--lc-muted)">
+          <p className="mt-1 border-t border-(--lc-line) px-3 pb-1 pt-2.5 text-xs leading-5 text-(--lc-muted)">
             You&apos;ll sign a message, not a transaction. It&apos;s free and can&apos;t move funds.
           </p>
           {error ? <p className="px-3 pb-1 pt-1 text-xs text-[#ff8a7a]" role="alert">{error}</p> : null}
